@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Outsmart island guardians in a turn-based strategy game where your third visit to any tile ends your run.">
+  <meta property="og:title" content="Tactisle · Tactical Island Adventure">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Outsmart island guardians in a turn-based strategy game where your third visit to any tile ends your run.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307313b'/%3E%3Cpath fill='%23ffd35a' d='M5 6h22v5h-8v16h-6V11H5z'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#0b0f19">
+  <title>Tactisle · Tactical Island Adventure</title>
+  <style>
+    :root {
+      --bg-canvas: #090d16;
+      --bg-panel: #111726;
+      --bg-card: #172033;
+      --primary: #6366f1;
+      --primary-dark: #3730a3;
+      --accent: #38bdf8;
+      --success: #10b981;
+      --warning: #fbbf24;
+      --danger: #ef4444;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070a12;
+      color: var(--text-main);
+      touch-action: none;
+    }
+
+    #browser-page-layout {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 30%, #151c2e 0%, #070a12 100%);
+    }
+
+    #app-container {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      max-width: 900px;
+      max-height: 100%;
+      position: relative;
+      background-color: #0d121f;
+      box-shadow: 0 0 50px rgba(0, 0, 0, 0.85);
+      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+
+    /* Top HUD */
+    #hud {
+      display: flex;
+      flex-direction: column;
+      padding: 12px 20px 10px;
+      background: #111726;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .hud-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .hud-title-col {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hud-biome-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #818cf8;
+    }
+
+    .hud-floor-title {
+      font-size: 22px;
+      font-weight: 900;
+      color: #ffffff;
+      line-height: 1.1;
+      letter-spacing: -0.3px;
+    }
+
+    .hud-actions-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .score-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #1a2235;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    .timer-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: #1a2235;
+      padding: 5px 11px;
+      border-radius: 9999px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    .timer-icon {
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .timer-value {
+      font-size: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+      color: #38bdf8;
+      letter-spacing: 0.5px;
+    }
+
+    .score-star {
+      color: #fbbf24;
+      font-size: 14px;
+    }
+
+    .score-value {
+      font-size: 15px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+      color: #f1f5f9;
+    }
+
+    .icon-btn {
+      background: #1a2235;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-muted);
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      transition: background 0.15s, transform 0.1s;
+      position: relative;
+    }
+
+    .icon-btn:hover {
+      background: #28334a;
+      color: #ffffff;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .header-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      background: #ef4444;
+      color: white;
+      font-size: 9px;
+      font-weight: 900;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #0f1523;
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.8);
+    }
+
+    /* Health Progress Bar */
+    .hud-health-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .hp-bar-text {
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 800;
+      color: #f87171;
+      white-space: nowrap;
+    }
+
+    /* Main Center Workspace */
+    #main-content-layout {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      position: relative;
+      background: #090d16;
+      overflow: hidden;
+    }
+
+    /* Game Canvas Container */
+    #canvas-wrapper {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-height: 100%;
+      max-width: 580px;
+      background: #0b0f19;
+      border-radius: 16px;
+      border: 3px solid #1e293b;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.05s ease-out;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: auto;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Floor Toast */
+    #event-toast {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 6px 18px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s, transform 0.3s;
+      box-shadow: 0 4px 16px rgba(6, 182, 212, 0.4);
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    #event-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(4px);
+    }
+
+    /* Tactile 3D Controls Footer */
+    #controls-panel {
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      background: #111726;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      box-shadow: 0 -8px 25px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 10;
+    }
+
+    .controls-main-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 400px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .dpad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 5px;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .dpad-spacer {
+      width: 44px;
+      height: 44px;
+    }
+
+    .tactile-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #252e42;
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 800;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border: none;
+      border-bottom: 3px solid #101624;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+      cursor: pointer;
+      transition: all 0.08s ease-in-out;
+      touch-action: manipulation;
+    }
+
+    .tactile-btn:hover {
+      background: #2f3b54;
+    }
+
+    .tactile-btn:active, .tactile-btn.active-key {
+      border-bottom-width: 0;
+      transform: translateY(3px);
+      background: #3b4866;
+      box-shadow: none;
+    }
+
+    .tactile-btn.wait-btn {
+      background: #1b2233;
+      color: #94a3b8;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+
+    .side-actions-col {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .side-action-btn {
+      width: 90px;
+      padding: 10px 6px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.08s ease-in-out;
+    }
+
+    .side-action-btn.indigo {
+      background: #6366f1;
+      color: #ffffff;
+      border-bottom: 3px solid #3730a3;
+      box-shadow: 0 3px 10px rgba(99, 102, 241, 0.3);
+    }
+
+    .side-action-btn.indigo:hover {
+      background: #4f46e5;
+    }
+
+    .side-action-btn.indigo:active {
+      border-bottom-width: 0;
+      transform: translateY(3px);
+      box-shadow: none;
+    }
+
+    .side-action-btn.emerald {
+      background: #10b981;
+      color: #ffffff;
+      border-bottom: 3px solid #047857;
+      box-shadow: 0 3px 10px rgba(16, 185, 129, 0.3);
+    }
+
+    .side-action-btn.emerald:hover {
+      background: #059669;
+    }
+
+    .side-action-btn.emerald:active {
+      border-bottom-width: 0;
+      transform: translateY(3px);
+      box-shadow: none;
+    }
+
+    .side-action-btn.slate {
+      background: #334155;
+      color: #cbd5e1;
+      border-bottom: 3px solid #0f172a;
+    }
+
+    .side-action-btn.slate:hover {
+      background: #3e4f66;
+    }
+
+    .side-action-btn.slate:active {
+      border-bottom-width: 0;
+      transform: translateY(3px);
+    }
+
+    /* Inventory Quick Bar (Tactile slots) */
+    /* Modals & Overlays */
+    .overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(8, 12, 22, 0.94);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 440px;
+      background: #141b2c;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 22px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8), 0 0 30px rgba(99, 102, 241, 0.2);
+    }
+
+    .game-over-card {
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.85), 0 0 35px rgba(239, 68, 68, 0.25);
+    }
+
+    .game-over-skull {
+      font-size: 44px;
+      line-height: 1;
+      margin-bottom: 6px;
+      animation: floatDead 2s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatDead {
+      from { transform: translateY(0); }
+      to { transform: translateY(-5px); }
+    }
+
+    .game-over-header {
+      font-size: 26px;
+      font-weight: 900;
+      color: #ef4444;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      text-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+      margin-bottom: 2px;
+    }
+
+    .game-over-cause-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: 9999px;
+      color: #fca5a5;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .stats-summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: left;
+    }
+
+    .stat-box.primary-score {
+      grid-column: span 2;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.12), rgba(0, 0, 0, 0.4));
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+    }
+
+    .stat-box-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stat-box-value {
+      font-size: 15px;
+      font-weight: 800;
+      color: white;
+      margin-top: 3px;
+    }
+
+    .stat-box-value.score-highlight {
+      font-size: 24px;
+      font-weight: 900;
+      color: #fbbf24;
+      text-shadow: 0 0 10px rgba(251, 191, 36, 0.4);
+      margin-top: 0;
+    }
+
+    .btn-restart-action {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: white;
+      border-bottom: 3px solid #991b1b;
+      box-shadow: 0 4px 16px rgba(239, 68, 68, 0.45);
+      font-size: 15px;
+    }
+
+    .btn-restart-action:hover {
+      background: linear-gradient(135deg, #f87171, #ef4444);
+    }
+
+    .btn-restart-action:active {
+      border-bottom-width: 0;
+      transform: translateY(3px);
+    }
+
+    .modal-btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+      margin-top: 16px;
+    }
+
+    .modal-btn {
+      width: 100%;
+      padding: 13px;
+      font-size: 14px;
+      font-weight: 800;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 0.5px;
+      transition: background 0.15s;
+    }
+
+    .modal-btn-primary {
+      background: #6366f1;
+      color: white;
+      border-bottom: 3px solid #3730a3;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+    }
+
+    .modal-btn-primary:hover {
+      background: #4f46e5;
+    }
+
+    .modal-btn-primary:active {
+      border-bottom-width: 0;
+      transform: translateY(3px);
+    }
+
+    .modal-btn-secondary {
+      background: #252e42;
+      color: var(--text-main);
+      border-bottom: 3px solid #121724;
+    }
+
+    .modal-btn-secondary:hover {
+      background: #2d3852;
+    }
+
+    .modal-btn-secondary:active {
+      border-bottom-width: 0;
+      transform: translateY(3px);
+    }
+
+    .leaderboard-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      font-size: 12px;
+    }
+
+    .leaderboard-table th {
+      color: var(--text-muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .leaderboard-table td {
+      padding: 8px 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .name-input {
+      width: 100%;
+      padding: 10px 12px;
+      background: #0d121f;
+      border: 1px solid #6366f1;
+      border-radius: 8px;
+      color: white;
+      font-size: 13px;
+      margin: 10px 0;
+      text-align: center;
+      outline: none;
+    }
+  </style>
+  <link rel="stylesheet" href="hud.css">
+  <link rel="stylesheet" href="expedition.css">
+  <link rel="stylesheet" href="islands.css">
+</head>
+<body>
+  <div id="dawn" role="status">
+    <svg viewBox="0 0 148 148" aria-hidden="true">
+      <circle cx="74" cy="74" r="61" stroke="#e7bd76" fill="#103e43"/>
+      <circle cx="74" cy="74" r="54" stroke="#ffdb8c" stroke-width="5" stroke-dasharray="1 6.069" fill="none"/>
+      <path d="M74 0l6 12-6 10-6-10zM74 126l6 10-6 12-6-12zM0 74l12-6 10 6-10 6zM126 74l10-6 12 6-12 6z" fill="#ffce7d"/>
+      <g><path fill="#fff1b7" d="M74 25l13 49H61z"/><path fill="#65c7af" d="M74 123L61 74h26z"/><circle cx="74" cy="74" r="9" fill="#f5b758" stroke="#fff3c6" stroke-width="3"/></g>
+    </svg>
+    <strong>Tact<span>isle</span></strong><small>Every tile remembers</small>
+  </div>
+<div id="browser-page-layout">
+  <div id="app-container">
+    <!-- Top HUD -->
+    <header id="hud">
+      <div class="hud-top-row">
+        <div class="hud-title-col">
+          <span class="hud-biome-label" id="hud-biome-name">1. PLAINS</span>
+          <h1 class="hud-floor-title" id="hud-floor-num">Level 01</h1><small id="journey"></small><button id="field-rule" hidden></button>
+        </div>
+
+        <div class="hud-actions-group">
+          <div class="timer-badge">
+            <span class="timer-icon" aria-hidden="true">◷</span>
+            <span class="timer-value" id="hud-timer">00:00</span>
+          </div>
+          <div class="score-badge">
+            <span class="score-star">★</span>
+            <span class="score-value" id="hud-score">0</span>
+          </div>
+          <button id="travel" class="icon-btn" title="Achievements [P]" aria-label="Open achievements"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12H21M5 6Q12 10 19 6M5 18Q12 14 19 18"/></svg></button>
+          <button id="btn-inventory-header" class="icon-btn" aria-label="Inventory Bag" title="Open Bag [I]">
+            <svg viewBox="0 0 24 24"><path d="M9 6V3H15V6M4 12Q4 6 10 6H14Q20 6 20 12V21H4Z M8 21V14H16V21 M9 10H15"/></svg>
+            <span id="header-inventory-badge" class="header-badge">3</span>
+          </button>
+          <button id="btn-audio" class="icon-btn" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9H7L13 4V20L7 15H3ZM17 9Q20 12 17 15M19 5Q26 12 19 19"/></svg></button>
+        </div>
+      </div>
+
+      <!-- Health Progress -->
+      <div class="hud-health-row">
+        <span class="hp-bar-text" id="hud-hp-text" role="img"></span><span id="effects"></span>
+      </div>
+    </header>
+
+    <!-- Main Content Row -->
+    <div id="main-content-layout">
+      <!-- Main Game Canvas Frame -->
+      <main id="canvas-wrapper">
+        <div class="canvas-frame">
+
+          <canvas id="gameCanvas"></canvas>
+          <output id="fps-meter" hidden style="position:absolute;left:16px;top:110px;background:#102632dc;color:#edffe4;border-radius:8px;padding:6px 10px;font:12px monospace;pointer-events:none"></output>
+          <div id="camera-controls" class="camera-controls" role="group" aria-label="Camera rotation">
+            <button id="camera-focus" aria-label="Follow hero" aria-pressed="false" title="Follow hero [Z]">＋</button>
+            <button id="camera-top" aria-label="Top-down view" aria-pressed="false" title="Top-down view [V]">▦</button>
+            <button id="camera-more" aria-label="Rotation controls" aria-expanded="false">⋯</button>
+            <button id="camera-left" aria-label="Rotate camera left" title="Hold to rotate left [Q]">↶</button>
+            <button id="camera-reset" aria-label="Reset camera" title="Reset camera [0]">⌂</button>
+            <button id="camera-right" aria-label="Rotate camera right" title="Hold to rotate right [F]">↷</button>
+          </div>
+          <div role="status" id="event-toast">Floor 1: Plains</div>
+
+        </div>
+      </main>
+
+    </div>
+
+    <!-- Tactile 3D Controls Footer -->
+    <footer id="controls-panel">
+      <!-- Quick Inventory Slots -->
+      <div id="inventory-quickbar"></div>
+
+      <div class="controls-main-row">
+        <div class="dpad-grid">
+          <div class="dpad-spacer"></div>
+          <button class="tactile-btn" id="dpad-up" aria-label="Up">↑</button>
+          <div class="dpad-spacer"></div>
+          <button class="tactile-btn" id="dpad-left" aria-label="Left">←</button>
+          <button class="tactile-btn wait-btn" id="dpad-wait" aria-label="Wait">WAIT</button>
+          <button class="tactile-btn" id="dpad-right" aria-label="Right">→</button>
+          <div class="dpad-spacer"></div>
+          <button class="tactile-btn" id="dpad-down" aria-label="Down">↓</button>
+          <div class="dpad-spacer"></div>
+        </div>
+
+        <div class="side-actions-col"><button class="side-action-btn" id="disarm" hidden></button>
+          <button class="side-action-btn slate" id="btn-menu-action">
+            <span>Menu</span>
+          </button>
+        </div>
+      </div>
+
+    </footer>
+
+    <div id="crossing" role="status"><small></small><strong></strong><span></span></div>
+    <aside id="lesson" hidden>
+      <svg viewBox="0 0 80 80" aria-hidden="true">
+        <defs><radialGradient id="pip-sky" cx=".35" cy=".24" r=".83"><stop stop-color="#fff1a0"/><stop offset="1" stop-color="#e98028"/></radialGradient>
+          <linearGradient id="pip-feathers" x2="0" y2="1"><stop stop-color="#34acaf"/><stop offset="1" stop-color="#08475c"/></linearGradient></defs>
+        <circle cx="40" cy="40" r="37" fill="url(#pip-sky)" stroke="#fff1bd" stroke-width="3"/>
+        <path d="M22 65Q9 43 26 27L18 12Q33 11 39 21Q54 11 65 18L57 29Q74 53 52 71Q36 81 22 65" fill="url(#pip-feathers)"/>
+        <path d="M26 64Q10 23 40 34Q70 22 56 62Q43 79 26 64" fill="#ffedc7"/>
+        <path d="M34 23Q32 11 23 8Q39 6 42 18Q44 12 55 12L46 24" fill="#197886"/>
+        <g fill="#162735"><ellipse cx="29" cy="42" rx="6" ry="7.6"/><ellipse cx="51" cy="42" rx="6" ry="7.6"/></g>
+        <g fill="#fff"><circle cx="27" cy="39" r="2.3"/><circle cx="49" cy="39" r="2.3"/></g>
+        <g fill="#ed9570"><ellipse cx="25" cy="52" rx="4" ry="2"/><ellipse cx="55" cy="52" rx="4" ry="2"/></g>
+        <path d="M34 48L40 44L46 48L40 55Z" fill="#fc8b20"/><path d="M16 57Q40 70 64 57L60 67Q39 76 20 66Z" fill="#dc4f39"/>
+      </svg>
+      <button id="coach-exit">Exit</button>
+      <div aria-live="polite"><small id="coach-name"></small><strong id="coach-title"></strong>
+      <p id="coach-line"></p><b id="coach-task"></b></div>
+      <button id="coach-play" hidden>Start endless</button>
+    </aside>
+    <div id="hint" role="tooltip" hidden></div>
+    <div id="overlay-title" class="overlay">
+      <button id="home-settings" aria-label="Settings">⚙</button>
+      <section class="landing">
+        <header><div class="kicker">Every tile remembers</div><h1>Tact<span>isle</span></h1><div class="brand-note">Tactical island adventure</div></header>
+        <div class="modes">
+          <button id="resume" hidden><span><b>Resume</b><small id="paused-info"></small></span></button>
+          <button id="btn-start"><span><b>Endless</b><small>Explore until your last heart</small></span></button>
+          <button id="map-open"><span><b>Biome Sprint</b><small>Race through 10 islands</small></span></button>
+        </div>
+        <nav class="dock">
+          <button id="open-book">Achievements</button>
+          <button id="btn-leaderboard">Rankings</button>
+          <button id="practice">Tutorial</button>
+          <button id="btn-how-to-play">Guide</button>
+        </nav>
+      </section>
+      <div class="bests"><span id="home-level"></span><span id="home-stars"></span></div>
+    </div>
+    <dialog id="route-map">
+      <button id="map-close" aria-label="Close biome picker">×</button>
+      <h2>Biome Sprint</h2>
+      <p>Choose your landscape. Clear ten islands on one life.<br>The clock runs even in menus.</p>
+      <label>Course <select id="race-mode"><option value="free">Random · personal best</option><option value="daily">Ranked · daily UTC</option></select></label><p id="course-details"></p>
+      <div id="biomes"></div>
+    </dialog>
+    <dialog class="modal-card" id="settings"><h2>Settings</h2><section id="options"></section>
+    <p>Movement speed is fixed during Sprint. Unlock colors by earning achievements.</p>
+    <button id="settings-close" class="modal-btn">Done</button></dialog>
+    <dialog id="reward" class="modal-card"><h2></h2><section></section></dialog>
+    <dialog id="passport">
+      <button id="close-book" aria-label="Close achievements">×</button>
+      <h2>Achievements</h2>
+      <p id="book-count"></p><details><summary>Sketches from lost chests</summary><div id="sketches"></div></details>
+      <div id="book-list"></div><footer id="binding"><button id="back-page" aria-label="Previous page">‹</button><b id="folio" aria-live="polite"></b><button id="forward-page" aria-label="Next page">›</button></footer>
+    </dialog>
+    <!-- HOW TO PLAY OVERLAY -->
+    <div id="overlay-guide" class="overlay hidden">
+      <div class="modal-card">
+        <h2>Field guide</h2>
+        <nav id="guide-tabs" aria-label="Guide topics"></nav>
+        <section id="guide-scenes" aria-live="polite"></section>
+        <button id="game-settings" class="modal-btn modal-btn-secondary">Settings</button>
+        <button id="btn-close-guide" class="modal-btn modal-btn-primary" style="margin-top: 16px;">BACK</button>
+        <button id="restart-run" class="modal-btn modal-btn-secondary">RESTART GAME</button>
+        <button id="pause-home" class="modal-btn modal-btn-secondary">Return home</button>
+      </div>
+    </div>
+
+    <dialog id="overlay-inventory" aria-labelledby="pack-title">
+      <header><div><h2 id="pack-title">Field pack</h2><span id="pack-count"></span></div>
+      <button id="btn-close-inventory" aria-label="Close pack">×</button></header>
+      <div id="modal-inventory-list"></div>
+      <div id="pack-inspect" aria-live="polite"></div>
+      <p id="traits"></p><button id="ghost-step" hidden>Ghost step</button>
+      <button id="pack-use"></button>
+    </dialog>
+
+    <!-- LEADERBOARD OVERLAY -->
+    <div id="overlay-leaderboard" class="overlay hidden">
+      <div class="modal-card">
+        <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 4px;">Sprint rankings</h2>
+        <p>Ten islands · Fastest times on this device</p>
+        <select id="rank-mode" aria-label="Ranking category"><option value="free">Random Sprint</option><option value="daily">Daily Sprint</option><option value="endless">Endless scores</option></select> <select id="rank-zone" aria-label="Filter sprint times by biome"></select>
+
+        <table class="leaderboard-table" id="times">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th style="text-align: left;">Hero</th>
+              <th aria-sort="ascending">Time</th><th>Biome</th><th>Turns</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-rows"></tbody>
+        </table>
+
+        <div id="records"></div><button id="btn-close-leaderboard" class="modal-btn modal-btn-secondary">BACK</button>
+      </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div id="overlay-game-over" class="overlay hidden">
+      <div class="modal-card game-over-card">
+        <div class="game-over-skull">💀</div>
+        <h2 class="game-over-header">GAME OVER</h2>
+        <div id="game-over-cause" class="game-over-cause-badge">Defeated in the Labyrinth</div>
+
+        <div class="stats-summary-grid">
+          <!-- Final Score Header -->
+          <div class="stat-box primary-score">
+            <div>
+              <div class="stat-box-label"><span>★</span> Final Score</div>
+              <div id="summary-score" class="stat-box-value score-highlight">0</div>
+            </div>
+            
+          </div>
+
+          <!-- Run time -->
+          <div class="stat-box">
+            <div class="stat-box-label">Time Survived</div>
+            <div id="summary-time" class="stat-box-value" style="color: #38bdf8;">00:00</div>
+          </div>
+
+          <!-- Turn Count / Steps -->
+          <div class="stat-box">
+            <div class="stat-box-label">Turn Count</div>
+            <div id="summary-steps" class="stat-box-value">0 Turns</div>
+          </div>
+
+          <!-- Deepest Floor -->
+          <div class="stat-box">
+            <div class="stat-box-label">Island</div>
+            <div id="summary-floor" class="stat-box-value" style="color: var(--accent);">Level 01</div>
+          </div>
+
+          <!-- Relics Collected -->
+          <div class="stat-box">
+            <div class="stat-box-label">Relics Gathered</div>
+            <div id="summary-items" class="stat-box-value" style="color: var(--success);">0 Relics</div>
+          </div>
+
+          <!-- Biome Reached -->
+          <div class="stat-box">
+            <div class="stat-box-label">Last Region</div>
+            <div id="summary-biome" class="stat-box-value" style="color: #cbd5e1; font-size: 13px;">Plains</div>
+          </div>
+        </div>
+
+        <p id="split-report"></p>
+        <div id="highscore-input-container" style="display:none; margin-bottom: 12px;">
+          <p style="font-size: 12px; color: #fbbf24; font-weight: 800; margin-bottom: 4px;">Time saved · Add your name before leaving</p>
+          <input type="text" id="player-name-input" class="name-input" maxlength="14" placeholder="Explorer" aria-label="Leaderboard name">
+        </div>
+
+        <div class="modal-btn-group">
+          <button id="btn-restart" class="modal-btn btn-restart-action">PLAY AGAIN</button>
+          <button id="btn-over-leaderboard" class="modal-btn modal-btn-secondary">RANKINGS</button>
+          <button id="return-home" class="modal-btn modal-btn-secondary">HOME</button>
+        </div>
+        <p style="font-size: 11px; color: #64748b; margin-top: 10px; font-weight: 600;">Press [Enter] or [Space] to restart immediately</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="three.min.js"></script>
+<script src="soundtrack.js"></script>
+<script src="preferences.js"></script>
+<script src="voyage.js"></script>
+<script src="rewards.js"></script>
+<script src="tactics.js"></script>
+<script src="islands.js"></script>
+<script src="layouts.js"></script>
+<script src="campaign.js"></script>
+<script src="gear.js"></script>
+<script src="expedition.js"></script>
+<script src="world3d.js"></script>
+<script src="atmosphere.js"></script>
+<script src="tutorial.js"></script>
+<script src="miniatures.js"></script>
+<script src="gardens.js"></script>
+<script src="figures.js"></script>
+<script src="diorama.js"></script>
+<script src="catalog.js"></script>
+<script src="audio.js"></script>
+<script src="generator.js"></script>
+<script src="engine.js"></script>
+<script>
+// Start Game Engine with resilient multi-lifecycle bootstrap
+function bootGameEngine() {
+  if (window.gameEngine) return;
+  try {
+    window.gameEngine = new RogueEngine();
+    // Let the island render behind the compass before revealing the menu.
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const splash=document.getElementById('dawn');
+      setTimeout(()=>{
+        splash.classList.add('ready');
+        setTimeout(()=>splash.remove(),520);
+      },Math.max(0,1150-performance.now()));
+    }));
+  } catch (err) {
+    console.error('Failed to initialize RogueEngine:', err);
+    document.querySelector('#dawn small').textContent='Could not load the islands. Reload to retry.';
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bootGameEngine);
+  window.addEventListener('load', bootGameEngine);
+} else {
+  bootGameEngine();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+/* The world occupies the viewport. Controls float above the scene. */
+html, body, #browser-page-layout, #app-container {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+}
+#browser-page-layout { height: 100dvh; background: #426e71; }
+#app-container { border: 0; box-shadow: none; display: block; isolation: isolate; }
+#main-content-layout, #canvas-wrapper, .canvas-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  aspect-ratio: auto;
+}
+
+#gameCanvas { width: 100%; height: 100%; }
+.camera-controls {
+  position: absolute;
+  top: max(64px, calc(env(safe-area-inset-top) + 52px));
+  right: max(14px, env(safe-area-inset-right));
+  display: flex;
+  gap: 4px;
+  z-index: 6;
+}
+.camera-controls button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid #d5f1df66;
+  color: #fff6d8;
+  background: #172e2fc9;
+  font-size: 23px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.camera-controls button:active { background: #426e71; }
+#camera-reset { font-size: 19px; }
+#hud {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
+  padding: 0;
+  background: transparent;
+  border: 0;
+  gap: 6px;
+  z-index: 10;
+  pointer-events: none;
+}
+.hud-top-row { align-items: flex-start; }
+.hud-title-col, .hud-health-row, .timer-badge, .score-badge, .icon-btn,
+.tactile-btn, .side-action-btn, #inventory-quickbar {
+  background: rgba(23, 46, 47, .76);
+  border: 1px solid rgba(220, 240, 219, .27);
+  border-radius: 18px;
+  box-shadow: 0 3px 12px rgba(14, 32, 35, .22);
+  color: #f5f2dc;
+}
+.hud-title-col { padding: 8px 14px; }
+.hud-biome-label { color: #b9dfbf; font-size: 10px; letter-spacing: 1px; }
+.hud-floor-title { font-size: clamp(16px, 2.5vw, 23px); }
+.hud-actions-group { gap: 7px; }
+.icon-btn { pointer-events: auto; width: 42px; height: 42px; }
+.timer-badge, .score-badge { padding: 8px 12px; min-height: 36px; }
+.timer-value, .score-value { color: #f5e9be; }
+.hud-health-row { width: min(170px, 34vw); padding: 5px 9px; gap: 5px; }
+.hp-bar-text { font-size: 10px; color: #f4d5bb; }
+#controls-panel {
+  position: absolute;
+  inset: auto 0 max(10px, env(safe-area-inset-bottom));
+  padding: 0 max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: none;
+  z-index: 10;
+}
+.controls-main-row {
+  max-width: none;
+  justify-content: space-between;
+  align-items: end;
+  margin: 0;
+}
+.dpad-grid {
+  --pad: clamp(36px, 5.5vmin, 52px);
+  grid-template-columns: repeat(3, var(--pad));
+  grid-template-rows: repeat(3, var(--pad));
+  gap: 4px;
+}
+.dpad-spacer { width: auto; height: auto; }
+.tactile-btn { width: var(--pad); height: var(--pad); pointer-events: auto; border-radius: 50%; }
+.wait-btn { font-size: 9px; }
+.side-actions-col { gap: 6px; }
+.side-action-btn { pointer-events: auto; min-height: 36px; border-radius: 14px; padding: 6px 12px; }
+#inventory-quickbar { pointer-events: auto; width: auto; max-width: min(440px, 100%); padding: 4px; }
+#event-toast { top: 78px; }
+.modal-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
+@media (min-width: 700px) {
+  #controls-panel { flex-direction: row; align-items: end; }
+  #inventory-quickbar { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
+  .side-actions-col { flex-direction: column; }
+}
+@media (max-width: 699px) {
+  #controls-panel { gap: 6px; }
+  #inventory-quickbar { order: 2; }
+  .side-actions-col { gap: 4px; }
+  .side-action-btn { min-height: 32px; font-size: 11px; }
+  .hud-actions-group { gap: 4px; }
+  .timer-badge, .score-badge { padding: 5px 8px; }
+  .icon-btn { width: 36px; height: 36px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #hud { top: 6px; }
+  #controls-panel { bottom: 6px; }
+  .dpad-grid { --pad: 34px; }
+  .hud-title-col { padding: 4px 9px; }
+  .hud-health-row { padding: 3px 6px; }
+}
+
+#passport {margin:auto;width:min(92vw,460px);padding:20px;border:1px solid #ffdf95;border-radius:22px;background:#143440;color:#fff4d6;box-shadow:0 15px 70px #001b28aa}
+#passport::backdrop {background:#08243199}
+#passport h2 {font-size:20px}
+#close-book {float:right;border:0;border-radius:50%;width:34px;height:34px;background:#ffcf63;color:#153445;font-size:24px;cursor:pointer}
+#book-count,#journey {color:#ffdb78;font-size:12px;font-weight:700}
+#book-count {margin:6px 0 14px}
+#book-list {position:relative;overflow-y:auto;max-height:55vh;touch-action:pan-y;overscroll-behavior:contain}
+#book-list small {display:block;color:#c2dfdf;margin-top:4px}
+.hud-floor-title {font-size:clamp(13px,1.7vw,19px)}
+@media(max-width:650px){
+  #hud .timer-badge {display:none}
+  .hud-title-col {max-width:45vw;padding:5px 8px}
+  .hud-biome-label {letter-spacing:.4px;font-size:10px}
+  #journey {font-size:10px}
+}
