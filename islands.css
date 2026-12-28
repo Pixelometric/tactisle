@@ -270,3 +270,60 @@ button:focus-visible,select:focus-visible{outline:3px solid #ffdf92;outline-offs
 #guide-scenes:has(figure:nth-child(5)){max-height:46dvh;overflow:auto;touch-action:pan-y}
 #guide-scenes:has(figure:nth-child(5)) figure{grid-template-columns:auto 1fr;align-items:center;text-align:left}
 @media(max-width:560px){#guide-scenes:has(figure:nth-child(5)){grid-template-columns:1fr}}
+
+/* Sea glass shared by the landing page and field dialogs */
+:root{
+ --paper:#FFF4D0;--brass:#FFD35A;--pine:#07313B;--mint:#72E8D0;
+ --glass:linear-gradient(145deg,#07313bea,#03242ff5);
+ --rim:1px solid #72e8d066;
+ --depth:inset 0 1px #fff4d023,0 6px 18px #03242f55;
+}
+#dawn{background:radial-gradient(ellipse at 50% 42%,#216769,#07313B 55%,#03242F)}
+#dawn .studio,.social,.bests,#home-settings,.overlay .modal-card,dialog:is(#discovery,#settings,#reward,#route-map,#passport,#overlay-inventory){
+ background:var(--glass);border:var(--rim);border-radius:18px;box-shadow:var(--depth);color:var(--paper);
+}
+#dawn .studio{display:flex;align-items:center;gap:10px;padding:8px 16px;background:#fff4d015;font:700 15px system-ui}
+#dawn img{width:min(56px,12vh);mix-blend-mode:screen}
+.landing h1 span,#dawn span,.kicker{color:var(--brass)}
+.modes button,.modes #map-open,.modes #resume{border-radius:18px;box-shadow:var(--depth)}
+.modes #map-open,.modes #resume{background:var(--glass);border:var(--rim)}
+.modes #resume{border-color:var(--brass)}
+.social{display:flex;position:absolute;right:72px;top:12px;padding:1px;z-index:2}
+.social a{color:var(--paper);width:40px;height:40px;display:grid;place-items:center;border-radius:15px}
+.social svg{width:21px}
+.social a:last-child,.dock button:hover{color:var(--mint)}
+.social a:is(:hover,:focus-visible){background:#ffffff20;color:var(--brass)}
+#discovery{margin:auto;text-align:center;width:min(390px,92vw);max-height:90dvh;overflow:auto;padding:20px;font:600 16px/1.45 'Trebuchet MS',system-ui,sans-serif}
+#discovery h2{font:700 28px var(--heading);color:var(--brass);margin:0 0 14px}
+#discovery article{display:flex;align-items:center;text-align:left;gap:14px;padding:10px 0;border-top:1px solid #72e8d034;font-size:15px}
+#discovery article svg{width:48px;flex:none}
+#discovery strong{display:block;color:var(--mint);font-size:17px}
+#discovery button{border:var(--rim);border-radius:14px;padding:11px 16px;color:var(--pine);background:var(--brass);margin:14px 2px 0;font-size:16px}
+#discovery #brief{background:var(--pine);color:var(--paper)}
+@media(max-aspect-ratio:24/25){
+ #overlay-title .landing{padding-bottom:max(18px,env(safe-area-inset-bottom))}
+ .landing header{top:66px}
+ .social{left:12px;right:auto}
+ .bests{display:none}
+}
+@media(max-aspect-ratio:24/25) and (max-height:660px){
+ #overlay-title{justify-content:safe flex-end}
+ #overlay-title .landing{padding-top:64px;gap:2vh}
+ .landing header{position:static}
+ .brand-note,.landing:has(#resume:not([hidden])) .modes small{display:none}
+}
+@media(min-aspect-ratio:24/25) and (max-height:620px){
+ .bests{display:none}
+ .landing{width:48vw;margin-left:2vw;gap:2vh}
+ .landing .modes small{display:none}
+ .social a{width:34px}
+ #overlay-title{justify-content:safe center}
+}
+@media(max-height:400px){
+ #dawn{gap:6px}
+ #dawn svg{width:21vh}
+ .landing .brand-note,.landing .kicker{display:none}
+ .landing .modes{gap:6px}
+ .landing .modes svg{width:8vh}
+}
+

@@ -28,9 +28,9 @@ class Diorama extends RogueWorld3D {
     this.trailPlane=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
     const crackMaterial=deep=>{
       const decal=document.createElement('canvas');
-      decal.width=decal.height=128;
+      decal.width=decal.height=256;
       const ink=decal.getContext('2d');
-      ink.translate(64,64);
+      ink.scale(2,2);ink.translate(64,64);
       ink.lineJoin=ink.lineCap='round';
       for(const [offset,color] of [[deep?4:2,'rgba(255,232,175,.58)'],[0,'rgba(42,25,31,.8)']]){
         (deep?deepCracks:trailCracks).forEach((branch,i)=>{
@@ -40,6 +40,7 @@ class Diorama extends RogueWorld3D {
         });
       }
       const map=new T.CanvasTexture(decal);
+      map.anisotropy=Math.min(4,r.capabilities.getMaxAnisotropy());
       map.colorSpace=T.SRGBColorSpace;
       return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false});
     };

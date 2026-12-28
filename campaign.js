@@ -183,14 +183,15 @@ function relief(d,stage){
     return dist;
   }
   const outward=distances(start,exit),back=distances(exit);
-  const allowance=Math.max(2,6-Math.floor(k/20));
+  const allowance=Math.max(3,7-Math.floor(k/20));
   d.par=outward.get(exit)+allowance;
   const busy=new Set([...d.items,...d.traps].map(index));
   let best=-Infinity;
   for(const [i,steps] of outward){
     if(i===start||i===exit)continue;
     const total=steps+back.get(i);
-    if(total>d.par)continue;
+    // Preserve the original jewel locations and seeded course draws.
+    if(total>d.par-1)continue;
     const score=total+roll()-(busy.has(i)?20:0);
     if(score>best){best=score;d.stamp={x:i%n,y:Math.floor(i/n),turns:total};}
   }
@@ -263,3 +264,4 @@ function landmark(view,b,x,y,z){
     }
   }
 }
+

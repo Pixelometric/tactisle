@@ -58,7 +58,10 @@ function setupPreferences(g){
   applyPreferences(g);
   const unlock=()=>{
     if(!g.music){
-      g.music=new Audio(wayfinderTrack);g.music.loop=true;
+      g.music=new Audio();g.music.loop=true;
+      const attach=()=>{g.music.src=wayfinderTrack;mixAudio(g)};
+      if(typeof wayfinderTrack!=='undefined')attach();
+      else document.addEventListener('track-ready',attach,{once:true});
       g.sound.init();
       startWind(g);
     }
@@ -92,7 +95,7 @@ function mixAudio(g){
   const s=g.settings,quiet=g.sound.muted||document.hidden;
   g.music.volume=s.music*.008;
   if(quiet||!s.music)g.music.pause();
-  else if(g.music.paused)g.music.play().catch(()=>{});
+  else if(g.music.src&&g.music.paused)g.music.play().catch(()=>{});
   if(g.wind){
     const t=g.sound.ctx.currentTime;
     g.wind.level.gain.setTargetAtTime(quiet?0:s.ambient*.001,t,.1);

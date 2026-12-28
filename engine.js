@@ -181,6 +181,10 @@ class RogueEngine {
     this.toastTimer = setTimeout(() => this.toast.classList.remove('show'), 2400);
   }
 
+  chooseMode(mode,climate=null,ranked=false){
+    if(offerBriefing(this,mode,()=>this.launch(mode,climate,ranked)))return;
+    this.launch(mode,climate,ranked);
+  }
   launch(mode,climate=null,ranked=false){
     if(this.pausedRun&&!confirm('End your paused run and start a new one?'))return;
     this.pausedRun=false;
@@ -489,7 +493,9 @@ class RogueEngine {
           // Item drop chance upon defeat
           if (!this.practice && draw(this.rng,'drops') < 0.28 && !this.dungeon.items.some(it => it.x === targetEnemy.x && it.y === targetEnemy.y)) {
             const dropKeys = ['health', 'shield', 'multiplier', 'antidote', 'bomb'];
-            const dKey = dropKeys[Math.floor(draw(this.rng,'events') * dropKeys.length)];
+            // One draw as before. Split the remaining 76% equally.
+            const pick=draw(this.rng,'events');
+            const dKey=pick<.24?'health':dropKeys[1+Math.floor((pick-.24)/.19)];
             this.dungeon.items.push({ x: targetEnemy.x, y: targetEnemy.y, type: dKey, data: ITEMS[dKey], collected: false, revealed: true });
             this.spawnBurst(targetEnemy.x, targetEnemy.y, ITEMS[dKey].color || '#38bdf8', 12);
           }
@@ -610,6 +616,7 @@ class RogueEngine {
     if (!this.practice && this.playerX === portal.x && this.playerY === portal.y)return this.advanceLevel();
     if(!this.practice&&(this.steps-this.floorStart)%Math.max(7,12-Math.floor(this.level/20))===0)this.reinforce();
     checkpoint(this);
+    if(showFinds(this))return;
     if(this.pending.length){this.openPackOnRest=false;rewards(this);return}
     if(this.openPackOnRest){
       this.openPackOnRest=false;
@@ -666,6 +673,7 @@ class RogueEngine {
     const stamp=this.dungeon.stamp;
     if(stamp&&!stamp.taken&&stamp.x===px&&stamp.y===py){
       stamp.taken=true;
+      introduce(this,'jewel',{name:'Island jewel',desc:'Earn 200 points and a Trail Compass. Reach the portal on time for a shield.'});
       offerSupply(this,'scanner');
       this.updateInventoryUI();
       if(!this.practice){this.stamps.add(this.biome.num);this.progress()}
@@ -679,6 +687,7 @@ class RogueEngine {
     if (item) {
       item.collected = true;
       this.itemsCollected++;
+      if(item.data.isInstant)introduce(this,item.type,item.data);
 
       if (item.data.isInstant) {
         this.progress('chests');
@@ -838,7 +847,7 @@ class RogueEngine {
   resolveTurnEffects() {
     if(this.immune>0)this.immune--;
     if(this.hp>0&&this.hp<=40&&this.perks.includes('Alchemist')&&this.inventory.antidote&&this.inventory.health<3){
-      this.inventory.antidote--;this.inventory.health++;this.updateInventoryUI()
+      this.inventory.antidote--;this.inventory.health++;introduce(this,'health');this.updateInventoryUI()
     }
     if(this.dungeon.field?.kind===10&&this.steps%2&&!this.immune)this.blindTurns=2;
     if (this.poisonTurns > 0 && --this.poisonTurns===0) {
@@ -997,7 +1006,7 @@ class RogueEngine {
     };
 
     bindBtn('disarm',()=>this.disarm());
-    bindBtn('btn-start',()=>this.launch('endless'));
+    bindBtn('btn-start',()=>this.chooseMode('endless'));
     bindBtn('resume',()=>this.startNewGame());
     bindBtn('btn-restart', () => {
       const nameInput = document.getElementById('player-name-input');
@@ -1201,7 +1210,7 @@ class RogueEngine {
         if(!this.overlayGuide.classList.contains('hidden')||!this.overlayLeaderboard.classList.contains('hidden'))return;
         if(e.target.tagName==='BUTTON')return;
         if (e.key === 'Enter' || e.key === ' ') {
-          this.startNewGame();
+          if(this.pausedRun)this.startNewGame();else this.chooseMode('endless');
           e.preventDefault();
         }
         return;
@@ -1340,6 +1349,7 @@ class RogueEngine {
     if(this.state!=='TITLE_SCREEN' && !this.book.open && !this.overlayInventory.open && !document.getElementById('settings').open && this.overlayGuide.classList.contains('hidden')){
       this.update(dt);
       this.updateTurn(dt);
+      if(this.finds?.size)showFinds(this);
       this.render();
     }
 
@@ -1494,3 +1504,7 @@ class RogueEngine {
     });
   }
 }
+
+
+
+

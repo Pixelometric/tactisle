@@ -14,6 +14,7 @@ const blessings={
 const capacity=g=>g.perks.includes('Lucky pocket')?8:6;
 const weight=g=>Object.values(g.inventory).reduce((a,b)=>a+b,0);
 function offerSupply(g,key){
+  introduce(g,key);
   if(weight(g)<capacity(g)&&g.inventory[key]<3){
     g.inventory[key]++;
     return true;
@@ -88,3 +89,4 @@ function milestone(g){
   if(options.length)g.pending.push({kind:'perk',options:options.slice(0,3)});
   else g.pending.push({kind:'gold'});
 }
+

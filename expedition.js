@@ -1,5 +1,6 @@
 // Shared enamel icons, with a dark edge for legibility over water and paper.
 const glyphs={
+ chest:'<path fill="#b75e31" d="M5 26Q5 11 17 11H47Q59 11 59 26V53H5Z"/><path fill="#ffd35a" d="M5 26H59V33H5ZM12 12H18V53H12ZM46 12H52V53H46Z"/><rect x="26" y="25" width="12" height="14" rx="3" fill="#fff4d0"/>',
  endless:'<path fill="#99d59b" d="M4 43 19 12 28 29 40 7 60 43Z"/><path fill="#fff4cf" d="m12 27 7-15 8 16-8-4zm18-2L40 7l10 18-10-5Z"/><path fill="#49b8b7" d="M3 43h58l-9 8H12z"/><path d="M18 57h28"/>',
  sprint:'<path fill="#e06c42" d="M15 9Q31 0 52 12l-9 9 8 10q-21-9-36-1Z"/><path fill="#fff0b8" d="M15 12q12-6 18-4l-4 19-14 3Z"/><path d="m16 6-5 47M4 55h55"/><circle fill="#ffc85d" cx="41" cy="39" r="16"/><path d="M41 29v11l6 3"/>',
  cup:'<path fill="#eb9642" d="M17 16H5q1 18 18 18m24-18h12q-1 18-18 18M29 35v11l-9 4v5h24v-5l-9-4V35"/><path fill="#ffce56" d="M16 9h32q0 32-16 32T16 9Z"/><path fill="#fff4bc" d="m32 14 3 6 7 1-5 5 1 6-6-3-6 3 1-6-5-5 7-1Z" stroke-width="1"/>',
@@ -48,7 +49,7 @@ function expeditionUI(game){
     const zone=e.target.closest('button')?.dataset.zone;
     if(!zone)return;
     map.close();
-    game.launch('sprint',zone==='random'?climates[Math.floor(Math.random()*climates.length)]:zone,race.value==='daily');
+    game.chooseMode('sprint',zone==='random'?climates[Math.floor(Math.random()*climates.length)]:zone,race.value==='daily');
   };
   el('pause-home').onclick=()=>{
     if(game.practice)return leavePractice(game);
@@ -159,3 +160,4 @@ function setupGuide(el){
   tabs.onclick=e=>{if(e.target.tagName==='BUTTON')show(e.target.textContent)};
   show('Travel');
 }
+

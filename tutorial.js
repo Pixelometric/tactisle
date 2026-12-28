@@ -73,7 +73,7 @@ function leavePractice(g,play=false){
   syncPracticeControls(g);
   g.updateHUD();
   g.updateInventoryUI();
-  if(play)g.startNewGame();
+  if(play){if(g.pausedRun)g.startNewGame();else g.chooseMode('endless')}
 }
 
 function showLesson(g){
@@ -83,11 +83,12 @@ function showLesson(g){
   el('coach-task').hidden=false;
   document.querySelector('.coach-focus')?.classList.remove('coach-focus');
   const done=action==='finish';
+  if(done)remember('completed');
   el('coach-name').textContent='Pip   /   '+(done?'Complete':(i+1)+' of '+(lessons.length-1));
   el('coach-title').textContent=title;
   el('coach-line').textContent=line;
   el('coach-task').textContent=task;
-  el('coach-exit').textContent=done?'Home':'Exit';
+  el('coach-exit').textContent=done?'Home':'Skip';
   el('coach-play').hidden=!done;
   el('coach-play').textContent=lesson.saved.pausedRun?'Resume adventure':'Start endless';
   lesson.tile=Array.isArray(target)?target:null;
@@ -138,9 +139,14 @@ function installGuide(g){
     node.removeAttribute('title');
     node.setAttribute('aria-description',copy);
   }
-  let timer,hold,last,origin;
+  let timer,hold,last,origin,hover;
+  function settled(){
+    const remaining=hover.until-performance.now();
+    if(remaining>0)timer=setTimeout(settled,Math.ceil(remaining));
+    else {const {x,y}=hover;hover=null;peek(x,y)}
+  }
   function hide(){
-    clearTimeout(timer);tip.hidden=true;last=null;
+    clearTimeout(timer);hover=null;if(!tip.hidden)tip.hidden=true;last=null;
   }
   function show(copy,x,y,bottom=y){
     if(!copy)return hide();
@@ -173,7 +179,8 @@ function installGuide(g){
   canvas.addEventListener('pointermove',e=>{
     if(origin&&Math.hypot(origin.x-e.clientX,origin.y-e.clientY)>5)clearTimeout(hold);
     if(e.buttons||e.pointerType==='touch')return;
-    hide();timer=setTimeout(()=>peek(e.clientX,e.clientY),430);
+    if(!hover){hide();hover={};timer=setTimeout(settled,430)}
+    hover.x=e.clientX;hover.y=e.clientY;hover.until=performance.now()+430;
   });
   canvas.addEventListener('pointerleave',hide);
   canvas.addEventListener('pointerdown',e=>{
@@ -260,3 +267,5 @@ function openStory(g,cell){
   g.story();
   return true;
 }
+
+
