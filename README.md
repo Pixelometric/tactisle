@@ -55,4 +55,6 @@ Patch 2.0 build: see the v2.0 release. Play: https://pixelometric.itch.io/tactis
 
 #Tactisle #IndieGame #GameDev #AI #AIGenerated #Viral
 
+Privacy: see PRIVACY.md — no cookies/analytics; leaderboard stores nickname + score only.
+
 © 2026 Pixelometric Games. All rights reserved.
