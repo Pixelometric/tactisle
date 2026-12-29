@@ -1,5 +1,5 @@
-// Owner sets this only after deploying the Worker. Empty keeps all results local.
-const BOARD_URL='';
+// Global leaderboard Worker (Cloudflare, deployed 2026-12-29). Empty would keep all results local — never ship empty.
+const BOARD_URL='https://tactisle-leaderboard.pixelometric-design.workers.dev';
 const rankEl=id=>document.getElementById(id);
 function localAlias(){try{return localStorage.getItem('ti.nickname')||''}catch{return ''}}
 async function boardRequest(path,body){
