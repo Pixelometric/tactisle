@@ -175,7 +175,7 @@ button:enabled:active{transform:translateY(3px) scale(.97)}
   padding:14px 16px;background:linear-gradient(#fff8d9,#ffedbd);color:#333d41;border-color:#fff9db}
 #lesson svg{float:left;width:49px;margin:-3px 9px 4px -6px}
 #lesson small,#lesson strong{display:block;color:#126067}
-#lesson small{text-transform:uppercase;font-size:11px;letter-spacing:1px;font-weight:900}
+#lesson small{text-transform:none;font-size:11px;letter-spacing:1px;font-weight:900}
 #lesson strong{font:900 17px/1.17 system-ui}
 #lesson p{clear:both;padding:8px 0;margin:0}
 #lesson b{display:block;font-weight:800;color:#833715}

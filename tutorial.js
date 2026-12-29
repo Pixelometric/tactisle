@@ -15,8 +15,14 @@ function practiceBoard(b){
 
 // Target coordinates are in board space so the same lesson works after an orbit.
 const lessons=[
-  ['focus','Meet Pip','You steer the boy with copper curls and an orange scarf. Reach the glowing pool. Scroll to zoom, drag to tilt or turn, and use V for a view from above.','Tap ＋ or press Z to follow your explorer.','camera-focus'],
-  ['step','First steps','Tap a neighboring tile or use the pad, arrows or WASD. Each step gives one guardian a turn. Watch the fox.','Open the chest for an elixir and a Trap Kit.',[3,5]],
+  ['step','Three visits break a tile','Your starting tile already counts as visit 1. Visit 2 is safe. On visit 3 the tile collapses, even with full hearts.','Step onto the lit tile with ← or A.',[1,5]],
+  ['step','Look back at the crack',"You've already stood here once. You can come back one more time.",'Return to the starting tile with → or D.',[2,5]],
+  ['freeze','One visit left','The crack is deeper. You are safe here now. Your next landing here breaks the tile. Waiting adds no visit.','Try it safely in practice.'],
+  ['step','Step away','Look at the deep crack on your starting tile. Plan a route around tiles like this.','Step left again.',[1,5]],
+  ['step','See the collapse','A red edge and glowing cracks mean your next step there breaks the tile. Let’s try it safely.','Step right for visit 3.',[2,5]],
+  ['reset','Third visit · collapse','That tile gave way. Next time, go around it. Now let’s start again with the guardian awake.','Open Map Legends, then continue.'],
+  ['focus','Meet Explorer','I’m PiP, your penguin guide. You control Explorer, the one in the orange scarf. Guide Explorer to the glowing portal. Scroll to zoom, drag to tilt or turn, and use V for a view from above.','Press Z or + to follow Explorer.','camera-focus'],
+  ['step','First steps','Move Explorer by tapping a nearby tile or using the pad, arrow keys or WASD. Each step gives one guardian a turn. The fox hunts straight paths. Turn a corner to escape.','Open the chest for an elixir and a Trap Kit.',[3,5]],
   ['wait','Draw it closer','See the fox moving in? Wait one turn and it will come within sword reach. Waiting can also help you slip past patrols.','Press Wait or Space.','dpad-wait'],
   ['strike','Stand your ground','Step toward an adjacent guardian to strike. You stay where you are. Watch its hearts after your first hit.','Strike the fox on the lit tile.',[4,5]],
   ['strike','One more hit','It took half a heart. Stronger foes take a whole one. You have five hearts per run. Wait to brace, then strike for a harder shove.','Strike the fox again.',[4,5]],
@@ -27,16 +33,16 @@ const lessons=[
   ['step','A little gold','The lid is open. Those jewels mean 350 points, straight into your score. Other finds go into your pack.','Collect the relic chest.',[4,3]],
   ['path','Plan the crossing','Your compass finds a route around armed traps and current enemy positions. Guardians can still cut you off on their turn.','Use your Trail Compass [3].','scanner'],
   ['step','Follow the dots','You can drag to rotate the island or use Q and F. The pad turns with your view. Press Z to get closer.','Follow the path one step.',[5,3]],
-  ['step','Into the portal','Finish within the turn target for 150 bonus points. Bring the jewel too and you earn a shield against the next hit.','Enter the glowing pool.',[5,2]],
-  ['finish','Ready to explore','You did it in ten turns with a jewel. Out there, you can race to the exit or risk a detour for treasure. I’ll keep the map handy.','Practice complete.']
+  ['step','Into the portal','Finish within the turn target for 150 bonus points. Bring the jewel too and you earn a shield against the next hit.','Enter the glowing portal.',[5,2]],
+  ['finish','Ready to explore','You did it in ten turns with a jewel. Out there, you can race to the portal or risk a detour for treasure. I’ll keep the map handy.','Practice complete.']
 ];
 
 function startPractice(g){
   // Save run-specific references before creating fresh practice state, including any paused turn.
-  const keys='seed daily ranked splits ghost bestGhost rng perks kills perfect harmed trapKills immune brace freeStep retraced usedSupply pending revived bracedAt mode climate pool startClock result pausedRun level dungeon biome steps floorStart par runStamps hp shieldHits score scoreMultiplier multiplierTurns poisonTurns blindTurns itemsCollected inventory packSelection elapsedTime visitedTiles turn enemyCursor openPackOnRest nextStep route routeOn magnification pitch focusHero particles floatingTexts playerX playerY renderPlayerX renderPlayerY fromPlayerX fromPlayerY targetPlayerX targetPlayerY moveProgress isSliding'.split(' ');
+  const keys='encounters newFoes finds collapse seed daily ranked splits ghost bestGhost rng perks kills perfect harmed trapKills immune brace freeStep retraced usedSupply pending revived bracedAt mode climate portal startClock result pausedRun level dungeon biome steps floorStart par runStamps hp shieldHits score scoreMultiplier multiplierTurns poisonTurns blindTurns itemsCollected inventory packSelection elapsedTime visitedTiles turn enemyCursor openPackOnRest nextStep route routeOn magnification pitch focusHero particles floatingTexts playerX playerY renderPlayerX renderPlayerY fromPlayerX fromPlayerY targetPlayerX targetPlayerY moveProgress isSliding'.split(' ');
   const saved=Object.fromEntries(keys.map(k=>[k,g[k]]));
   const view=g.world3d,angle=view?.angle??Math.PI/6;
-  g.practice={saved,angle,index:0};
+  g.finds=null;g.collapse=null;g.practice={saved,angle,index:0};
   g.floatingTexts=[];g.particles=[];g.routeOn=false;g.pausedRun=false;g.focusHero=false;g.pitch=.745;g.magnification=0;
   if(view)view.angle=view.targetAngle=Math.PI/6;
   g.mode="endless";g.startNewGame(1);
@@ -84,13 +90,15 @@ function showLesson(g){
   document.querySelector('.coach-focus')?.classList.remove('coach-focus');
   const done=action==='finish';
   if(done)remember('completed');
-  el('coach-name').textContent='Pip   /   '+(done?'Complete':(i+1)+' of '+(lessons.length-1));
+  el('coach-name').textContent='PiP   /   '+(done?'Complete':(i+1)+' of '+(lessons.length-1));
   el('coach-title').textContent=title;
   el('coach-line').textContent=line;
   el('coach-task').textContent=task;
   el('coach-exit').textContent=done?'Home':'Skip';
-  el('coach-play').hidden=!done;
-  el('coach-play').textContent=lesson.saved.pausedRun?'Resume adventure':'Start endless';
+  const pause=action==='freeze'||action==='reset';
+  el('coach-play').hidden=!done&&!pause;
+  if(pause)el('coach-play').textContent=action==='freeze'?'Try it':'Continue';
+  if(!pause)el('coach-play').textContent=lesson.saved.pausedRun?'Resume adventure':'Start endless';
   lesson.tile=Array.isArray(target)?target:null;
   if(typeof target==='string'){
     const control=['health','scanner'].includes(target)?document.querySelector('#inventory-quickbar [data-item="'+target+'"]'):el(target);
@@ -102,7 +110,7 @@ function practiceAction(g,action,x,y){
   if(!g.practice)return true;
   const [expected,,,task,target]=lessons[g.practice.index];
   if(expected===action&&(!Array.isArray(target)||target[0]===x&&target[1]===y))return true;
-  document.getElementById('coach-task').textContent='Try this first. '+task;
+  document.getElementById('coach-task').textContent=expected==='focus'?'Press Z or + to follow Explorer.':'Try this first. '+task;
   return false;
 }
 
@@ -116,7 +124,16 @@ function installGuide(g){
   const el=id=>document.getElementById(id);
   el('practice').onclick=()=>startPractice(g);
   el('coach-exit').onclick=()=>g.practice?leavePractice(g):closeStory(g);
-  el('coach-play').onclick=()=>g.practice?leavePractice(g,true):g.story?.();
+  el('coach-play').onclick=()=>{
+    if(!g.practice)return g.story?.();
+    const action=lessons[g.practice.index][0];
+    if(action==='freeze')return lessonDone(g,action);
+    if(action==='reset'){
+      g.collapse=null;g.startNewGame(1);lessonDone(g,action);
+      tileKey(g);return;
+    }
+    leavePractice(g,true);
+  };
   const tip=el('hint');
   const tips={
     practice:'Learn on a practice island. Your run and achievements stay safe.',
@@ -125,7 +142,7 @@ function installGuide(g){
     'btn-inventory-header':'Open your pack [I] to inspect or use supplies.',
     travel:'Open your book of achievements [P].',
     'dpad-wait':'Wait [Space] and let one guardian act.',
-    'camera-focus':'Find the gold ring around your explorer. Follow or zoom out [Z].',
+    'camera-focus':'Look for gold sparkles around Explorer. Follow or zoom out [Z].',
     'camera-reset':'Restore the starting camera angle [0].',
     'camera-left':'Hold to orbit left [Q].','camera-right':'Hold to orbit right [F].',
     'btn-audio':'Switch sound effects on or off.',
@@ -198,7 +215,9 @@ function installGuide(g){
 function tileHint(g,cell){
   const d=g.dungeon,at=t=>t&&t.x===cell.x&&t.y===cell.y;
   const enemy=d.enemies.find(t=>!t.dead&&at(t));
+  if(enemy?.boss)return enemy.data.name+' · '+enemy.hp/20+' hearts. '+habitats[g.biome.climate][5]+' Strike toward cracks or spikes.';
   if(enemy)return enemy.data.name+' · '+(styles[school(enemy)]||'Pursuit')+' · '+enemy.hp/20+' hearts. Hits for '+(enemy.data.damage===20?'1':'½')+' heart. Move into it to strike.';
+  if(at(d.portalPos)&&bossAlive(d))return 'Locked portal · Defeat the boss first.';
   if(at(d.portalPos))return 'Portal · Finish within '+g.par+' turns for 150 bonus points.';
   if(!d.stamp?.taken&&at(d.stamp))return 'Jewel · Trail Compass and 200 points. Every fifth island cleared restores one heart.';
   const trap=d.traps.find(at);
@@ -206,13 +225,17 @@ function tileHint(g,cell){
   if(trap?.revealed)return trap.triggered?'Safe crossing':trap.data.name+' · '+({spike:'Lose one heart.',fire:'Lose one heart.',poison:'Lose half a heart now and half next turn.',curse:'Lose half a heart and reduce sight.',teleport:'Lose half a heart and warp away.'})[trap.type]+' Disarm from an adjacent tile [T].';
   const item=d.items.find(t=>!t.collected&&at(t));
   if(item)return item.revealed||Math.hypot(item.x-g.playerX,item.y-g.playerY)<=(g.blindTurns?1.5:g.perks.includes('Keen eye')?4.4:2.2)?item.data.name+' · '+item.data.desc:'Sealed chest · Approach to see inside.';
-  if(at({x:g.playerX,y:g.playerY}))return 'Your explorer · Tap here to wait a turn.';
+  if(at({x:g.playerX,y:g.playerY}))return 'Explorer · Tap here to wait a turn.';
   const index=cell.y*d.width+cell.x;
   const f=d.field;
+  const special=f?.special?.find(t=>t.i===index);
+  if(special)return habitats[special.c].slice(3,5).join(' · ');
+  if(sealed(d,index))return 'Blocked · Go around the stone or crystal.';
+  if(outer(d,index))return 'Shrinking arena · Lose half a heart each turn here.';
   if(f?.pads.includes(index))return events[f.kind].join(' · ');
   if(f?.weather.includes(index))return ({forest:'Cover · Breaks pursuit',cave:'Crystal · Clears mist and grants a ward',tundra:'Ice · Slides one tile',magma:'Vent · Flares every third turn',desert:'Dust · Reduces sight'})[g.biome.climate];
   const plot=d.gardens.get(d.occupied?.get(index)??index);
-  if(plot!==undefined)return (d.sights?.get(plot)||'Garden')+(g.practice?' · Walk around it.':' · Tap to ask Pip about this spot.');
+  if(plot!==undefined)return (d.sights?.get(plot)||'Garden')+(g.practice?' · Walk around it.':' · Tap to ask PiP about this spot.');
 }
 
 function closeStory(g){
@@ -256,7 +279,7 @@ function openStory(g,cell){
   g.story=()=>{
     if(i===pages.length)return closeStory(g);
     el('lesson').hidden=false;
-    el('coach-name').textContent='Pip / '+b.name;
+    el('coach-name').textContent='PiP / '+b.name;
     el('coach-title').textContent=place;
     el('coach-line').textContent=pages[i++];
     el('coach-task').hidden=true;

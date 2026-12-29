@@ -97,7 +97,8 @@ function achievementList(g){
     ['Deep waters','Clear island 20 in Endless','deep',1,'cave'],
     ['Podium regular','Complete 3 Biome Sprints','finish',3,'cup'],
     ['Untouched','Cross five islands in a row without losing health','untouched',1,'shield'],
-    ['Pacifist','Complete a Sprint without kills','peace',1,'forest'],
+    ['Beastkeeper','Defeat an arena guardian','bosses',1,'cup'],
+    ['Pacifist','Finish Sprint without defeating ordinary guardians','peace',1,'forest'],
     ['Close call','Cross with half a heart','close',1,'health'],
     ['No looking back','Cross ten islands without backtracking','straight',10,'scanner'],
     ['Master strategist','Defeat three guardians with hazards','trapWins',3,'bomb'],
@@ -123,8 +124,8 @@ function setupGuide(el){
   const pages={
     Travel:[
       ['step','One tile per turn','Tap a neighbor or use WASD. Space waits.'],
-      ['crack','Watch the cracks','First visit cracks it. Third visit kills.'],
-      ['portal','Find the pool','Cross 5 islands to heal one heart.'],
+      ['crack','Watch the cracks','The start counts. Glowing cracks warn of collapse on the next step.'],
+      ['portal','Find the portal','Cross 5 islands to heal one heart.'],
       ['view','Look around','Drag to turn, scroll to zoom. Z follows, V looks down.']
     ],
     Survival:[
@@ -136,7 +137,7 @@ function setupGuide(el){
     Tactics:[
       ['shield','Brace & shove','Wait to block half a heart. Strike next to push.'],
       ['blade','Flank','Strike from behind or above for double damage.'],
-      ['spikes','Double rings','Avoid flaring tiles. Push guardians onto traps.'],
+      ['spikes','Red sparks','Avoid flaring tiles. Push guardians onto traps.'],
       ['view','Orange ring','Likely next guardian. Moving can change priority.']
     ],
     Pack:Object.keys(gearArt).map(k=>[k,ITEMS[k].name,ITEMS[k].desc]),

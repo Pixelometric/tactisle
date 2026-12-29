@@ -186,18 +186,21 @@ class RogueEngine {
     this.launch(mode,climate,ranked);
   }
   launch(mode,climate=null,ranked=false){
-    if(this.pausedRun&&!confirm('End your paused run and start a new one?'))return;
+    if(this.pausedRun)return confirmRun('Replace your paused run?',()=>{
+      this.pausedRun=false;this.launch(mode,climate,ranked);
+    });
     this.pausedRun=false;
     document.getElementById('resume').hidden=true;
     this.ranked=ranked;
     this.mode=mode;
     this.climate=climate;
     this.startNewGame(1);
+    if(globalThis.location&&!seen('key'))tileKey(this);
   }
 
   startNewGame(stage) {
     if(this.pausedRun){
-      if(stage && !confirm('Start a fresh run here? Your current run will end.'))return;
+      if(stage)return confirmRun('Start a new run?',()=>{this.pausedRun=false;this.startNewGame(stage)});
       this.pausedRun=false;
       document.getElementById('resume').hidden=true;
       if(!stage){
@@ -208,7 +211,7 @@ class RogueEngine {
     }
     if(this.state==='TITLE_SCREEN'&&!stage){this.mode='endless';this.ranked=false}
     document.getElementById('crossing').classList.remove('arrive');
-    this.result=null;
+    this.result=null;this.collapse=null;this.finds=null;
     this.pool=[];
     resetVoyage(this);
     if(!this.practice&&this.mode!=='endless')try{localStorage.removeItem(saveKey)}catch{}
@@ -256,7 +259,7 @@ class RogueEngine {
   updateInventoryUI(){ drawPack(this); }
 
   useItem(itemId) {
-    if(document.getElementById('reward').open)return;
+    if(this.collapse||document.getElementById('discovery').open||document.getElementById('reward').open)return;
     if (this.turn || this.state !== 'IN_GAME'||this.overlayInventory.open) return;
     if(itemId==='kit')return this.disarm();
     if(this.practice&&!practiceAction(this,itemId==='health'?'heal':itemId==='scanner'?'path':itemId))return;
@@ -332,7 +335,7 @@ class RogueEngine {
             const ty = this.playerY + dy;
             if (this.dungeon.enemies) {
               const hitEnemy = this.dungeon.enemies.find(e => !e.dead && e.x === tx && e.y === ty);
-              if (hitEnemy) {
+              if (hitEnemy&&!hitEnemy.boss) {
                 hitEnemy.hp -= 40;
                 this.world3d?.impact?.(hitEnemy, dx, dy);
                 this.spawnBurst(hitEnemy.x, hitEnemy.y, '#f97316', 16);
@@ -392,8 +395,17 @@ class RogueEngine {
     shuffle(deck,()=>draw(patternSeed,'deck'));
     this.biome.pattern=deck[(level-1)%15];
     this.biome.boardSize=9+Math.min(6,Math.floor(Math.sqrt(level-1)*(timed?2:1.35)));
+    if(timed){
+      this.biome.guest=REGIONS[this.biome.num-1];
+      this.biome.place=lands[this.biome.climate];
+    }
+    if(!this.practice&&this.state!=='TITLE_SCREEN'){
+      this.biome.native=true;
+      this.biome.guardian=habitats[this.biome.climate][2];
+      this.biome.arena=level%10===0&&!this.legacyFloor;
+    }
     if(this.practice){
-      Object.assign(this.biome,{name:'Pip’s Landing',place:'Practice garden',guest:REGIONS[3],wind:.45});
+      Object.assign(this.biome,{name:'PiP’s Landing',place:'Practice garden',guest:REGIONS[3],wind:.45});
       this.dungeon=practiceBoard(this.biome);
     }else this.dungeon = DungeonGenerator.generate(challenge, this.biome);
 
@@ -416,7 +428,10 @@ class RogueEngine {
 
     this.visitedTiles = new Set();
     this.recordLanding();
-    makeField(this);mixAudio(this);
+    makeField(this);
+    if(this.biome.arena)prepareArena(this);
+    else if(this.biome.native&&!this.legacyFloor)habitatTiles(this);
+    mixAudio(this);
     this.updateHUD();
 
     const formattedFloor = level < 10 ? `0${level}` : `${level}`;
@@ -439,6 +454,7 @@ class RogueEngine {
   handleMove(dx, dy) {
     if(document.getElementById('reward').open)return;
     if(this.state!=='IN_GAME'||this.openPackOnRest||this.book.open||this.overlayInventory.open||!this.overlayGuide.classList.contains('hidden'))return;
+    if(this.collapse||document.getElementById('discovery').open||document.getElementById('fieldbook').open)return;
     if(this.turn){
       if(this.practice)return;
       if(dx||dy)this.nextStep={dx,dy,at:performance.now()};
@@ -452,10 +468,14 @@ class RogueEngine {
       const action=!dx&&!dy?'wait':this.dungeon.enemies.some(e=>!e.dead&&e.x===nx&&e.y===ny)?'strike':'step';
       if(!practiceAction(this,action,nx,ny))return;
     }
+    const board=this.dungeon;
+    if(sealed(board,ny*board.width+nx))return this.showToast('Blocked · Go around the pillar');
+    if(bossAlive(board)&&nx===board.portalPos.x&&ny===board.portalPos.y)return this.showToast('Defeat the guardian to open the portal.');
     // Check if bumping into an enemy to attack
     if (dx !== 0 || dy !== 0) {
       const targetEnemy = this.dungeon.enemies ? this.dungeon.enemies.find(e => !e.dead && e.x === nx && e.y === ny) : null;
       if (targetEnemy) {
+        if(targetEnemy.boss)return strikeBoss(this,targetEnemy,dx,dy);
         // Player strikes enemy with sword!
 
         const playerDmg=attackValue(this,targetEnemy,dx,dy),isCrit=playerDmg>20;
@@ -559,6 +579,7 @@ class RogueEngine {
     const stepSound = (this.biome && this.biome.ambientSound) ? `step_${this.biome.ambientSound}` : 'step';
     if(this.dungeon.bridges.has(this.playerY*this.dungeon.width+this.playerX))audioCue(this,135,.055);
     else this.sound.play(stepSound);
+    if(isActualMove)soundLayer(this,"step");
 
     // Apply exploration gain or backtracking penalty
     if (isActualMove) {
@@ -592,13 +613,26 @@ class RogueEngine {
       if (this.moveProgress < 1) return;
       if(this.turn.arrival){
         if(!this.recordLanding()){
-          this.turn=null;this.hp=0;this.updateHUD();
+          this.turn=null;this.nextStep=null;
+          this.collapse={at:performance.now(),x:this.playerX,y:this.playerY};
+          this.spawnBurst(this.playerX,this.playerY,'#ff845e',22);
+          soundLayer(this,'collapse');
+          if(this.practice)return lessonDone(this,'step');
+          this.hp=0;this.updateHUD();
           return this.triggerGameOver('The ground collapsed on your third visit');
+        }
+        if(this.practice&&this.practice.index<5){
+          this.turn=null;this.nextStep=null;this.updateHUD();lessonDone(this,'step');return;
+        }
+        if(!this.practice&&!this.dungeon.leftStart){
+          this.dungeon.leftStart=true;
+          if(!seen('startHint'))this.dungeon.startHint=true;
         }
         this.resolveTileEvents(this.playerX,this.playerY);
         fieldStep(this);
       }
       const actor = this.hp>0?this.processEnemyTurns():null;
+      if(outer(this.dungeon,indexOfTile(this.dungeon,heroPoint(this)))){this.hp-=this.absorb(10);this.showToast('Shrinking rim · Move inward');}
       this.resolveTurnEffects();
       if(!this.practice&&this.hp<=0&&this.perks.includes('Second chance')){
         this.revived=true;this.perks.splice(this.perks.indexOf('Second chance'),1);this.hp=20;this.showToast('Second chance · One heart');
@@ -613,9 +647,10 @@ class RogueEngine {
     if (this.hp <= 0) return this.triggerGameOver('Fell in ' + this.biome.name);
     if(this.practice)lessonDone(this,this.practice.pending);
     const portal = this.dungeon.portalPos;
-    if (!this.practice && this.playerX === portal.x && this.playerY === portal.y)return this.advanceLevel();
+    if (!this.practice && this.playerX === portal.x && this.playerY === portal.y&&!bossAlive(this.dungeon))return this.advanceLevel();
     if(!this.practice&&(this.steps-this.floorStart)%Math.max(7,12-Math.floor(this.level/20))===0)this.reinforce();
     checkpoint(this);
+    if(this.dungeon.startHint&&!this.finds?.size)startHint(this);
     if(showFinds(this))return;
     if(this.pending.length){this.openPackOnRest=false;rewards(this);return}
     if(this.openPackOnRest){
@@ -636,7 +671,7 @@ class RogueEngine {
    */
   reinforce(){
     const d=this.dungeon,slots=[];
-    if(d.field?.kind===15||d.enemies.filter(e=>!e.dead).length>=10)return;
+    if(d.field?.kind===15||d.field?.kind===14||d.enemies.filter(e=>!e.dead).length>=10)return;
     for(let y=1;y<d.height-1;y++)for(let x=1;x<d.width-1;x++){
       if(!this.safeLanding(x,y)||Math.abs(this.playerX-x)+Math.abs(this.playerY-y)<4)continue;
       if(d.passage?.has(y*d.width+x)||[d.stamp,...d.items].some(t=>t&&t.x===x&&t.y===y))continue;
@@ -656,12 +691,14 @@ class RogueEngine {
   findEnemyNextStep(enemy, targetX, targetY) {
     const d=this.dungeon;
     const occupied=new Set(d.enemies.filter(e=>e!==enemy&&!e.dead).map(e=>e.y*d.width+e.x));
+    for(const i of d.field?.pillars||[])occupied.add(i);
+    if(d.field?.wall!=null)occupied.add(d.field.wall);
     return tilePath(d,enemy,{x:targetX,y:targetY},occupied)[1];
   }
 
   isTileWalkableForEnemy(x, y, currentEnemy) {
     if (x < 0 || y < 0 || x >= this.dungeon.width || y >= this.dungeon.height) return false;
-    if (this.dungeon.map[y][x] === 1) return false;
+    if (this.dungeon.map[y][x] === 1||sealed(this.dungeon,y*this.dungeon.width+x)) return false;
     if (this.dungeon.enemies.some(other => other !== currentEnemy && !other.dead && other.x === x && other.y === y)) {
       return false;
     }
@@ -737,6 +774,8 @@ class RogueEngine {
     const blocked=new Set(avoid.map(t=>t.y*d.width+t.x));
     for(const e of d.enemies)if(!e.dead)for(const i of e.warning||[])blocked.add(i);
     d.visits.forEach((n,i)=>{if(n>=2||hotTile(this,i))blocked.add(i)});
+    for(const i of d.field?.pillars||[])blocked.add(i);
+    if(d.field?.wall!=null)blocked.add(d.field.wall);
     blocked.delete(this.playerY*d.width+this.playerX);
     this.route=tilePath(d,{x:this.playerX,y:this.playerY},d.portalPos,blocked);
   }
@@ -752,13 +791,16 @@ class RogueEngine {
     }
     const count=++d.visits[index];
     for(const t of d.traps)if(Math.abs(x-t.x)+Math.abs(y-t.y)===1)t.revealed=true;
-    if(count===2)this.showToast('The cracks have spread. One more step here is fatal.','#ffd793');
+    if(count===2){
+      soundLayer(this,'crack');
+      this.showToast('One visit left · Returning here breaks the tile.','#ff866d');
+    }
     return count<3;
   }
 
   safeLanding(x,y){
     const d=this.dungeon;
-    return d.visits[y*d.width+x]<2&&!d.map[y][x]&&(x!==this.playerX||y!==this.playerY)&&
+    return !sealed(d,y*d.width+x)&&d.visits[y*d.width+x]<2&&!d.map[y][x]&&(x!==this.playerX||y!==this.playerY)&&
       !(x===d.portalPos.x&&y===d.portalPos.y)&&
       !d.enemies.some(e=>!e.dead&&e.x===x&&e.y===y)&&
       !d.traps.some(t=>!t.triggered&&t.x===x&&t.y===y);
@@ -867,7 +909,7 @@ class RogueEngine {
 
   advanceLevel() {
     closeStory(this);
-    this.sound.play('portal');
+    this.sound.play('portal');soundLayer(this,'portal');
     const quick=this.steps-this.floorStart<=this.par;
     const combo=quick&&this.dungeon.stamp?.taken;
     if(this.mode==='sprint')this.splits.push(Math.round(performance.now()-this.startClock));
@@ -911,6 +953,9 @@ class RogueEngine {
     this.overlayGameOver.querySelector('.game-over-header').textContent=won?'Sprint complete':'Run ended';
     this.overlayGameOver.querySelector('.game-over-skull').textContent=won?'✦':'◇';
     this.state = 'GAME_OVER';
+    document.getElementById('voyage-note').textContent=won?'All ten portals reached!':(this.collapse||cause.includes('collapsed'))?'Next time, take the long way around glowing cracks.':'Try waiting to brace before your next strike.';
+    this.overlayGameOver.querySelector('.game-over-skull').innerHTML=enamel(won?'cup':this.mode==='sprint'?'sprint':'endless');
+    this.overlayGameOver.querySelector('.game-over-header').textContent=won?'Sprint complete!':'Journey to '+this.biome.name;
     if(!won)this.sound.play('game_over');
 
     const formattedFloor = this.level < 10 ? `0${this.level}` : `${this.level}`;
@@ -919,8 +964,8 @@ class RogueEngine {
     document.getElementById('summary-floor').innerText = `Island ${formattedFloor}`;
     const summaryTime = document.getElementById('summary-time');
     if (summaryTime) summaryTime.innerText = timeFormatted;
-    document.getElementById('summary-steps').innerText = `${this.steps} Turns`;
-    document.getElementById('summary-items').innerText = `${this.itemsCollected} relics · ${this.runStamps} jewels`;
+    document.getElementById('summary-steps').innerText = `${this.steps} ${this.steps===1?'turn':'turns'}`;
+    document.getElementById('summary-items').innerText = `${this.itemsCollected} ${this.itemsCollected===1?'relic':'relics'} · ${this.runStamps} ${this.runStamps===1?'jewel':'jewels'}`;
     document.getElementById('summary-score').innerText = `${this.score.toLocaleString()} PTS`;
     if (this.biome) {
       document.getElementById('summary-biome').innerText = `${this.biome.name}`;
@@ -943,13 +988,17 @@ class RogueEngine {
       document.getElementById('split-report').textContent='Rank '+rank+' · '+document.getElementById('split-report').textContent;
     }
     const highContainer = document.getElementById('highscore-input-container');
-    if (highContainer) highContainer.style.display = isHigh ? 'block' : 'none';
-    this.overlayGameOver.classList.remove('hidden');
+    if(highContainer)highContainer.style.display=won||this.mode==='endless'?'block':'none';
+    if(globalThis.location)preparePost(this,won);
+    if(this.collapse){
+      const fall=this.collapse;
+      setTimeout(()=>{if(this.collapse===fall&&this.state==='GAME_OVER')this.overlayGameOver.classList.remove('hidden')},this.settings.reduce?0:690);
+    }else this.overlayGameOver.classList.remove('hidden');
     if(this.mode==='sprint')this.clockBoard=this.dungeon;
   }
 
   updateHUD() {
-    fieldHUD(this);
+    fieldHUD(this);updateHints(this);recordEnemies(this);
     this.refreshRoute();
     const hearts=(value,armor=false)=>Array.from({length:armor?Math.min(5,Math.ceil(value)):5},(_,i)=>
       '<i class="'+(armor?'armor':'life')+'" style="--life:'+Math.max(0,Math.min(100,(value-i)*100))+'%">♥</i>').join('');
@@ -1009,10 +1058,7 @@ class RogueEngine {
     bindBtn('btn-start',()=>this.chooseMode('endless'));
     bindBtn('resume',()=>this.startNewGame());
     bindBtn('btn-restart', () => {
-      const nameInput = document.getElementById('player-name-input');
-      const name = nameInput ? nameInput.value : '';
-      this.recordScore(name);
-      this.startNewGame();
+      document.getElementById('return-home').click();
     });
 
     bindBtn('btn-how-to-play', () => {
@@ -1048,6 +1094,8 @@ class RogueEngine {
       this.btnInventoryHeader.addEventListener('click', toggleBag);
     }
     const focus=()=>{
+      if(this.practice&&this.practice.index<6)return;
+      if(this.practice&&lessons[this.practice.index][0]==='focus')this.focusHero=false;
       if(!this.focusHero && (this.pitch??.745)<1.08)tilt(1.08);
       setZoom(this.focusHero?0:1);
       lessonDone(this,'focus');
@@ -1094,8 +1142,13 @@ class RogueEngine {
     });
 
     bindBtn('restart-run',()=>{
-      if(this.practice){leavePractice(this,false);startPractice(this);return}
-      if(confirm('Restart at level 1? This run will end. Achievements and records stay.'))this.startNewGame(1);
+      if(this.practice)return leavePractice(this);
+      confirmRun('End this run?',()=>{
+        this.pausedRun=false;this.turn=null;this.finds=null;this.newFoes=null;
+        if(this.mode==='endless')try{localStorage.removeItem(saveKey)}catch{}
+        this.overlayGuide.classList.add('hidden');this.state='TITLE_SCREEN';
+        this.overlayTitle.classList.remove('hidden');this.homeStats();
+      });
     });
 
     bindBtn('btn-menu-action', () => {
@@ -1222,9 +1275,7 @@ class RogueEngine {
           return; // Allow typing space in name input
         }
         if (e.key === 'Enter' || e.key === ' ') {
-          const name = nameInput ? nameInput.value : '';
-          this.recordScore(name);
-          this.startNewGame();
+          document.getElementById('return-home').click();
           e.preventDefault();
         }
         return;
@@ -1239,7 +1290,10 @@ class RogueEngine {
         case 'q': case 'Q': this.orbitDirection = -1; break;
         case 'f': case 'F': this.orbitDirection = 1; break;
         case 'v':case 'V': if(!e.repeat)overhead(); break;
-        case '+':case '=': setZoom((this.magnification??0)+.12);break;
+        case '+':case '=':
+          if(this.practice&&lessons[this.practice.index][0]==='focus'){if(!e.repeat)focus()}
+          else setZoom((this.magnification??0)+.12);
+          break;
         case '-': setZoom((this.magnification??0)-.12);break;
         case '0': resetCamera(); break;
         case 'ArrowUp': case 'w': case 'W': case 'k': move(0, -1); break;
@@ -1350,6 +1404,7 @@ class RogueEngine {
       this.update(dt);
       this.updateTurn(dt);
       if(this.finds?.size)showFinds(this);
+      else if(this.newFoes?.size)meetEnemy(this);
       this.render();
     }
 

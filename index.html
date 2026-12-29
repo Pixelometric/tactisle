@@ -722,9 +722,8 @@
       <div class="hud-health-row">
         <span class="hp-bar-text" id="hud-hp-text" role="img"></span><span id="effects"></span>
       </div>
-    </header>
-
-    <!-- Main Content Row -->
+    <button id="island-hints" class="key-open" hidden aria-label="Map Legends"></button></header>
+<!-- Main Content Row -->
     <div id="main-content-layout">
       <!-- Main Game Canvas Frame -->
       <main id="canvas-wrapper">
@@ -733,7 +732,7 @@
           <canvas id="gameCanvas"></canvas>
           <output id="fps-meter" hidden style="position:absolute;left:16px;top:110px;background:#102632dc;color:#edffe4;border-radius:8px;padding:6px 10px;font:12px monospace;pointer-events:none"></output>
           <div id="camera-controls" class="camera-controls" role="group" aria-label="Camera rotation">
-            <button id="camera-focus" aria-label="Follow hero" aria-pressed="false" title="Follow hero [Z]">＋</button>
+            <button id="camera-focus" aria-label="Follow Explorer" aria-pressed="false" title="Follow Explorer [Z]">＋</button>
             <button id="camera-top" aria-label="Top-down view" aria-pressed="false" title="Top-down view [V]">▦</button>
             <button id="camera-more" aria-label="Rotation controls" aria-expanded="false">⋯</button>
             <button id="camera-left" aria-label="Rotate camera left" title="Hold to rotate left [Q]">↶</button>
@@ -788,7 +787,7 @@
         <g fill="#ed9570"><ellipse cx="25" cy="52" rx="4" ry="2"/><ellipse cx="55" cy="52" rx="4" ry="2"/></g>
         <path d="M34 48L40 44L46 48L40 55Z" fill="#fc8b20"/><path d="M16 57Q40 70 64 57L60 67Q39 76 20 66Z" fill="#dc4f39"/>
       </svg>
-      <button id="coach-exit">Exit</button>
+      <div class="lesson-actions"><button id="coach-exit">Exit</button><button class="key-open patch-btn" aria-label="Map Legends">Map</button></div>
       <div aria-live="polite"><small id="coach-name"></small><strong id="coach-title"></strong>
       <p id="coach-line"></p><b id="coach-task"></b></div>
       <button id="coach-play" hidden>Start endless</button>
@@ -796,7 +795,9 @@
     <div id="hint" role="tooltip" hidden></div>
     <div id="overlay-title" class="overlay">
       <button id="home-settings" aria-label="Settings">⚙</button>
+      <div class="community"><a target="_blank" rel="noopener noreferrer" href="https://discord.gg/XQG5scc4TM">Join our Discord</a><button class="film-open">▶ PiP’s minute</button></div>
       <nav class="social" aria-label="Pixelometric Games">
+      <a target="_blank" rel="noopener noreferrer" title="Discord · #feedback / #suggestions" aria-label="Discord feedback and suggestions" href="https://discord.gg/XQG5scc4TM"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5 5L9 4L10 6H14L15 4L19 5Q23 10 23 17L18 20L16 17Q12 19 8 17L6 20L1 17Q1 10 5 5M6 12a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0M14 12a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0"/></svg></a>
       <a target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube" href="https://www.youtube.com/@PixelometricGames"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 6Q2 4 6 4H18Q22 4 22 8V16Q22 20 18 20H6Q2 20 2 16ZM10 8V16L17 12Z"/></svg></a>
       <a target="_blank" rel="noopener noreferrer" title="Facebook" aria-label="Facebook" href="https://www.facebook.com/pixelometricgames"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M14 22V13H17L18 9H14V7Q14 5 16 5H18V2H14Q10 2 10 7V9H7V13H10V22Z"/></svg></a>
       <a target="_blank" rel="noopener noreferrer" title="itch.io" aria-label="itch.io" href="https://pixelometric.itch.io/tactisle"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M4 3H20L23 8Q21 12 18 9Q15 12 12 9Q9 12 6 9Q3 12 1 8ZM3 11V21H21V11H3ZM6 19L7 14Q8 12 10 14H14Q16 12 17 14L18 19L15 17H9Z"/></svg></a>
@@ -816,8 +817,10 @@
           <button id="btn-how-to-play">Guide</button>
         </nav>
       </section>
-      <div class="vcl-badge" style="position:absolute;left:12px;top:12px;z-index:30;line-height:0"><a href="https://vibecodinglist.com/projects/tactisle-1?utm_source=tactisle&utm_medium=badge&utm_campaign=featured-on-vibecodinglist" target="_blank" rel="noopener"><img src="https://vibecodinglist.com/assets/embed-widget/featured-on-badge-dark.png" alt="Featured on VibeCodingList" width="140" height="36" style="max-width:34vw;height:auto;display:block" loading="lazy"></a></div><div class="bests"><span id="home-level"></span><span id="home-stars"></span></div>
+      <div class="bests"><span id="home-level"></span><span id="home-stars"></span></div>
     </div>
+    <dialog id="fieldbook"><h2>Map Legends</h2><section></section><button>Back</button></dialog>
+    <dialog id="film"><video src="pip.mp4" preload="none" playsinline controls aria-label="PiP’s one-minute tutorial"></video><button>Close</button></dialog>
     <dialog id="discovery" aria-labelledby="discovery-title">
       <h2 id="discovery-title"></h2><section></section>
       <button id="brief">Tutorial</button><button id="continue">Continue</button>
@@ -845,9 +848,11 @@
         <h2>Field guide</h2>
         <nav id="guide-tabs" aria-label="Guide topics"></nav>
         <section id="guide-scenes" aria-live="polite"></section>
+        <a class="patch-btn" target="_blank" rel="noopener noreferrer" href="https://discord.gg/XQG5scc4TM">Discord · #feedback / #suggestions</a>
+        <button class="key-open patch-btn">Map Legends</button> <button class="film-open patch-btn">▶ PiP’s minute</button>
         <button id="game-settings" class="modal-btn modal-btn-secondary">Settings</button>
         <button id="btn-close-guide" class="modal-btn modal-btn-primary" style="margin-top: 16px;">BACK</button>
-        <button id="restart-run" class="modal-btn modal-btn-secondary">RESTART GAME</button>
+        <button id="restart-run" class="modal-btn modal-btn-secondary">End run &amp; go home</button>
         <button id="pause-home" class="modal-btn modal-btn-secondary">Return home</button>
       </div>
     </div>
@@ -864,7 +869,7 @@
     <!-- LEADERBOARD OVERLAY -->
     <div id="overlay-leaderboard" class="overlay hidden">
       <div class="modal-card">
-        <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 4px;">Sprint rankings</h2>
+        <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 4px;">Rankings</h2><button class="patch-btn" id="world-open">Global top 50</button>
         <p>Ten islands · Fastest times on this device</p>
         <select id="rank-mode" aria-label="Ranking category"><option value="free">Random Sprint</option><option value="daily">Daily Sprint</option><option value="endless">Endless scores</option></select> <select id="rank-zone" aria-label="Filter sprint times by biome"></select>
 
@@ -890,7 +895,7 @@
         <h2 class="game-over-header">GAME OVER</h2>
         <div id="game-over-cause" class="game-over-cause-badge">Defeated in the Labyrinth</div>
 
-        <div class="stats-summary-grid">
+        <p id="voyage-note"></p><div class="stats-summary-grid">
           <!-- Final Score Header -->
           <div class="stat-box primary-score">
             <div>
@@ -933,22 +938,28 @@
 
         <p id="split-report"></p>
         <div id="highscore-input-container" style="display:none; margin-bottom: 12px;">
-          <p style="font-size: 12px; color: #fbbf24; font-weight: 800; margin-bottom: 4px;">Time saved · Add your name before leaving</p>
+          <p style="font-size: 12px; color: #fbbf24; font-weight: 800; margin-bottom: 4px;">Nickname · Post only if you want a public result</p>
           <input type="text" id="player-name-input" class="name-input" maxlength="14" placeholder="Explorer" aria-label="Leaderboard name">
         </div>
+        <div id="publish-run" hidden><button class="patch-btn">Post global score</button><small role="status"></small></div>
 
         <div class="modal-btn-group">
-          <button id="btn-restart" class="modal-btn btn-restart-action">PLAY AGAIN</button>
+          <button id="btn-restart" class="modal-btn btn-restart-action">MAIN MENU</button>
           <button id="btn-over-leaderboard" class="modal-btn modal-btn-secondary">RANKINGS</button>
-          <button id="return-home" class="modal-btn modal-btn-secondary">HOME</button>
+          <button hidden id="return-home" class="modal-btn modal-btn-secondary">HOME</button>
         </div>
-        <p style="font-size: 11px; color: #64748b; margin-top: 10px; font-weight: 600;">Press [Enter] or [Space] to restart immediately</p>
+        <p style="font-size: 11px; color: #64748b; margin-top: 10px; font-weight: 600;">Enter or Space returns to the menu</p>
       </div>
     </div>
   </div>
 </div>
 
 <script src="three.min.js"></script>
+<script src="portraits.js"></script>
+<script src="islandGuide.js"></script>
+<script src="fieldbook.js"></script>
+<script src="arena.js"></script>
+<script src="global.js"></script>
 <script src="discoveries.js"></script>
 <script src="preferences.js"></script>
 <script src="voyage.js"></script>
@@ -980,7 +991,7 @@ function bootGameEngine() {
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       const splash=document.getElementById('dawn');
       setTimeout(()=>{
-        welcome(window.gameEngine);
+        installPatch(window.gameEngine);welcome(window.gameEngine);
         splash.classList.add('ready');
         const track=document.createElement('script');
         track.onload=()=>document.dispatchEvent(new Event('track-ready'));
@@ -1002,7 +1013,7 @@ if (document.readyState === 'loading') {
   bootGameEngine();
 }
 </script>
+</body>
+</html>
 
 
-
-</body>b

@@ -100,7 +100,7 @@ const REGIONS = [
   {"name":"Rainwhistle","style":"house","climate":"tundra","guardian":"Kea Trickster"},
   {"name":"Starreef","style":"hut","climate":"forest","guardian":"Reef Iguana"}
 ];
-const lands={forest:'Orchards',cave:'Grottos',desert:'Dunes',tundra:'Icefields',magma:'Calderas',dungeon:'Ruins'};
+const lands={forest:'Orchards',cave:'Glowgrotto',desert:'Windcliff',tundra:'Coralmaw',magma:'Duskwick',dungeon:'Ruins'};
 const sights={pagoda:'Bell pavilion',tent:'Caravan camp',house:'Tile cottage',spire:'Sun spire',stilt:'Stilt lodge',tower:'Watchtower',dome:'Pearl dome',chapel:'Hill chapel',arch:'Stone arch',fort:'Ramparts',column:'Colonnade',castle:'High keep',mill:'Windmill',pyramid:'Step temple',hut:'Reed lodge'};
 const paints=['#e45f40','#188489','#3f72ac','#b44c79','#dd8226','#6b57a5','#438252','#dc464f'];
 REGIONS.forEach((r,i)=>Object.assign(r,{num:i+1,place:lands[r.climate],landmark:sights[r.style],accent:paints[i%paints.length]}));
@@ -141,6 +141,11 @@ function guardianFor(stage,slot){
       detectionRadius:radius+Math.floor(stage.difficulty*2),scoreValue:hp*2+damage};
   }
   const name=stage.guardian;
+  if(stage.native){
+    const [,family,label]=habitats[stage.climate];
+    const hp=40+20*Math.floor(stage.difficulty*2);
+    return {id:family,family,name:label,color:stage.accent,maxHp:hp,damage:stage.difficulty>.55||family==='horn'?20:10,detectionRadius:4,scoreValue:Math.round(80+170*stage.difficulty)};
+  }
   const family=/Eagle|Magpie|Falcon|Heron|Peacock|Hornbill|Raven|Condor|Pelican|Quetzal|Trogon|Toucan|Hummingbird|Kea|Harpy|Shoebill|Bat|Griffin/.test(name)?'wing':
     /Ibex|Oryx|Stag|Ram|Elk|Bison|Markhor|Saiga|Mouflon|Chamois|Rhino|Sable|Buffalo|Gemsbok|Springbok|Gazelle|Moose|Guanaco|Llama|Vicuna/.test(name)?'horn':
     /Serpent|Naga|Cobra|Gecko|Monitor|Crocodile|Ray|Viper|Iguana|Salamander|Lizard|Tortoise|Dugong|Seal/.test(name)?'scale':'paw';

@@ -477,6 +477,10 @@ class Diorama extends RogueWorld3D {
       const glide=ghost ? .078+.032*Math.sin(t*3.4) : 0;
       group.position.set((e?e.renderX:g.renderPlayerX)+.5+offset('dx'),
         ground(g.dungeon,e?e.renderX:g.renderPlayerX,e?e.renderY:g.renderPlayerY)+glide+.17*Math.sin(fall*Math.PI),(e?e.renderY:g.renderPlayerY)+.5+offset('dz'));
+      if(!e&&g.collapse){
+        const fallTime=g.settings.reduce?1:Math.min(1,(now-g.collapse.at)/600);
+        group.position.y-=3*fallTime*fallTime;group.visible=fallTime<1;
+      }
       const idle=this.angle+(e?-.19:.21);
       const aim=attack?Math.atan2(attack.dx,attack.dz):idle;
       const dx=e?e.targetX-e.fromX:g.targetPlayerX-g.fromPlayerX;
@@ -490,6 +494,11 @@ class Diorama extends RogueWorld3D {
         (group.userData.tick ? 1-Math.exp(-(now-group.userData.tick)/(step<1||thrust>.1?28:140)) : 1);
       group.userData.tick=now;
       group.rotation.z=fall*1.65+recoil*.35*Math.sin(hurt*14);
+      if(e?.boss){
+        group.scale.setScalar(1.56*(1-fall*fall)*(1+.024*breath));
+        group.rotation.x=.1*stride+.21*thrust-.15*recoil;
+        continue;
+      }
       const stature=!e ? .865:e.data.family==='giant'?1.29:e.data.family==='dragon'?1.04:slime?.677:ghost?.794:e.type==='demon'?.921:.884;
       const size=stature*(1-fall*fall);
       const squash=(slime?.04:.009)*breath+.13*recoil;
@@ -607,28 +616,6 @@ class Diorama extends RogueWorld3D {
     cam.position.set(cx+flat*Math.sin(this.angle),radius*Math.sin(pitch)+center,cz+flat*Math.cos(this.angle));
     cam.lookAt(cx,center,cz);cam.updateMatrixWorld();
     this.animate(g,now);
-    // Keep the locator in world space so trees and walls still occlude it.
-    if(!this.locator){
-      const ring=this.locator=new THREE.Group();
-      for(const [radius,thickness,color] of [[.405,.057,0x163538],[.405,.034,0xffed76]]){
-        const band=new THREE.Mesh(new THREE.TorusGeometry(radius,thickness,6,48),
-          new THREE.MeshBasicMaterial({color,toneMapped:false}));
-        band.rotation.x=-Math.PI/2;
-        band.position.y=ring.children.length ? .044 : 0;
-        ring.add(band);
-      }
-    }
-    if(this.locator.parent!==this.world)this.world.add(this.locator);
-    const entering=!this.locator.visible&&g.state==='IN_GAME';
-    this.locator.visible=g.state==='IN_GAME';
-    this.locator.position.set(focusX,ground(d,g.renderPlayerX,g.renderPlayerY)+.046,focusZ);
-    if(fresh||entering||this.locatorZoom!==g.focusHero){
-      this.locatorStart=now;
-      this.locatorZoom=g.focusHero;
-    }
-    const age=now-this.locatorStart;
-    const pulse=g.settings?.reduce?0:Math.max(0,1-age/1600)*.22*Math.sin(age*.006)**2;
-    this.locator.scale.setScalar(1+pulse);
     this.clock.value=now*.001;
     this.fx.beacon.intensity=1.4+.34*Math.sin(now*.004);
     // Shadows follow turns at a lower cadence. Always bake the final resting pose.
@@ -652,25 +639,14 @@ class Diorama extends RogueWorld3D {
       }
       this.trail.instanceMatrix.needsUpdate=this.fractures.instanceMatrix.needsUpdate=true;
     }
+    this.floorLayer.visible=!lobby;
+    if(!lobby&&updateFloorLight(this,g,now))this.floorPaint.map.needsUpdate=true;
     signals(this,g,now);
     this.r.render(this.world,cam);
     ctx.clearRect(0,0,w,h);ctx.save();ctx.textAlign='center';ctx.font='bold 14px sans-serif';ctx.shadowColor='#17212b';ctx.shadowBlur=4;
     if(lobby){ctx.restore();return}
     this.fx.draw(ctx,g,now);
     const marker=new THREE.Vector3();
-    // Briefly frame the starting position even when foliage hides the ground.
-    if(this.locator.visible&&age<1800&&!g.settings?.reduce){
-      const v=marker.copy(this.locator.position);
-      v.y+=.45;
-      v.project(cam);
-      const t=(age%900)/900;
-      ctx.save();
-      ctx.globalAlpha=.95*(1-t);
-      ctx.beginPath();
-      ctx.arc((v.x+1)*w/2,(1-v.y)*h/2,Math.min(w,h)*(.049+.062*t),0,Math.PI*2);
-      ctx.lineWidth=3;ctx.strokeStyle='#ffe878';ctx.stroke();
-      ctx.restore();
-    }
     drawMarkers(ctx,g,(x,y,z,base)=>{
       const v=marker.set(x+.5,y+(base??ground(d,x,z)),z+.5).project(cam);
       return [(v.x+1)*w/2,(1-v.y)*h/2];
@@ -764,6 +740,14 @@ function laneLight(view,d){
         vec4 edge=vec4(tile.x,1.-tile.x,tile.y,1.-tile.y);
         vec4 width=px.xxyy;
         vec4 dist=edge/width;
+        if(live< -4.5){
+          float border=min(min(edge.x,edge.y),min(edge.z,edge.w));
+          float distRed=abs(border-.042);
+          float core=1.-smoothstep(.55,1.6,distRed/max(fwidth(border),.001));
+          float bloom=exp(-distRed*18.);
+          gl_FragColor=vec4(1.,.025+.14*core,.048+.07*core,max(core,.76*bloom));
+          return;
+        }
         if(live< -1.5){
           float border=min(min(edge.x,edge.y),min(edge.z,edge.w));
           float d=abs(border-(live< -3.5?.082:.064))/max(fwidth(border),.001);
@@ -785,6 +769,25 @@ function laneLight(view,d){
   const light=new T.Mesh(mesh,view.lanePaint);
   light.renderOrder=1;light.userData.lane=true;
   view.world.add(light);
+  // Separate quads follow the terrain steps. Opaque scenery and actors occlude them
+  // through the normal depth test, even at oblique camera angles.
+  if(!view.floorPaint){
+    view.floorInk=document.createElement('canvas');
+    const map=new T.CanvasTexture(view.floorInk);
+    map.flipY=false;map.colorSpace=T.SRGBColorSpace;
+    map.generateMipmaps=false;map.minFilter=T.LinearFilter;
+    view.floorPaint=new T.MeshBasicMaterial({map,transparent:true,depthTest:true,depthWrite:false,toneMapped:false});
+  }
+  const floor=new T.BufferGeometry(),coords=[],vertices=[];
+  for(const [x,z,y] of cells){
+    for(const [u,v] of [[0,0],[0,1],[1,1],[1,0]]){
+      vertices.push(x+u,y+.01,z+v);coords.push((x+u)/n,(z+v)/n);
+    }
+  }
+  floor.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  floor.setAttribute('uv',new T.Float32BufferAttribute(coords,2));floor.setIndex(faces);
+  const layer=view.floorLayer=new T.Mesh(floor,view.floorPaint);
+  layer.renderOrder=2;layer.userData.lane=true;view.world.add(layer);
   view.updateSteps=g=>{
     const blocked=new Set(),danger=new Set(),near=g.nearbyTrap();
     const target=g.practice?.tile;
@@ -794,10 +797,15 @@ function laneLight(view,d){
       const [x,z,y]=cells[i],next=Math.abs(g.playerX-x)+Math.abs(g.playerY-z)===1;
       const active=danger.has(z*n+x);
       const teaching=target&&target[0]===x&&target[1]===z&&!g.turn;
-      const power=teaching?-4:active?(near?.x===x&&near.y===z?-3:-2):blocked.has(z*n+x)?-1:next?.9:.126;
-      for(let j=i*4;j<i*4+4;j++)mesh.attributes.position.setY(j,active?y+.129:y);
+      const power=next&&breaksOnEntry(g,z*n+x)?-5:teaching?-4:active?(near?.x===x&&near.y===z?-3:-2):blocked.has(z*n+x)?-1:next?.9:.126;
+      const spent=d.traps.some(t=>t.triggered&&t.x===x&&t.y===z);
+      for(let j=i*4;j<i*4+4;j++){
+        mesh.attributes.position.setY(j,active?y+.129:y);
+        floor.attributes.position.setY(j,y+(spent?.042:.01));
+      }
       weights.array.fill(power,i*4,i*4+4);
     }
+    floor.attributes.position.needsUpdate=true;
     mesh.attributes.position.needsUpdate=true;
     weights.needsUpdate=true;
   };

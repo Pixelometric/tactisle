@@ -237,6 +237,30 @@ class Atmosphere {
     }
     ctx.restore();
     ctx.save();
+    if(g.settings?.quality!=='Low'&&w>=760&&globalThis.location&&g.state==='IN_GAME'){ 
+      // Blur a quarter-size emission mask only, never read pixels back from WebGL.
+      const light=this.bloom??=document.createElement('canvas');
+      const bw=Math.ceil(w/4),bh=Math.ceil(h/4);
+      if(light.width!==bw||light.height!==bh){light.width=bw;light.height=bh}
+      const ink=light.getContext('2d');
+      if(this.glowStep!==g.steps||this.glowBoard!==g.dungeon||now-(this.glowAt||0)>65||this.haze?.width!==bw||this.haze?.height!==bh){
+      this.glowStep=g.steps;this.glowBoard=g.dungeon;this.glowAt=now;
+      ink.clearRect(0,0,bw,bh);
+      const dot=(x,z,r,color)=>{
+        const [a,b]=project(x+.5,.2,z+.5);
+        ink.fillStyle=color;ink.beginPath();ink.arc(a/4,b/4,r,0,Math.PI*2);ink.fill();
+      };
+      const board=g.dungeon;
+      dot(board.portalPos.x,board.portalPos.y,5,'#59ffe9');
+      for(const it of board.items)if(!it.collected&&distance(it,heroPoint(g))<=2)dot(it.x,it.y,3,'#ffc257');
+      const haze=this.haze??=document.createElement('canvas');
+      if(haze.width!==bw||haze.height!==bh){haze.width=bw;haze.height=bh}
+      const pass=haze.getContext('2d');
+      pass.clearRect(0,0,bw,bh);pass.filter='blur(3px)';pass.drawImage(light,0,0);
+      }
+      ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.38;
+      ctx.drawImage(this.haze,0,0,w,h);ctx.restore();
+    }
     if(g.impactFlash>.01){
       ctx.globalAlpha=g.impactFlash;
       ctx.fillStyle=g.impactFlashColor;ctx.fillRect(0,0,w,h);

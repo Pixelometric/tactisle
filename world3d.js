@@ -315,6 +315,17 @@ class RogueWorld3D {
         this.faces.push({points,deep,stroke:true,depth:this.sin*(x+.5)+this.cos*(z+.5)+.035});
       }
     }
+    // Insert the same floor art in the software renderer's painter order.
+    if(game.state!=='TITLE_SCREEN'){
+      updateFloorLight(this,game,time*1000);
+      for(let z=1;z<d.width-1;z++)for(let x=1;x<d.width-1;x++){
+        if(d.map[z][x])continue;
+        this.tileElevation=d.heights[z][x];
+        const points=[[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>this.project(x+u,.02,z+v));
+        this.faces.push({points,ink:[x,z],depth:this.sin*(x+.5)+this.cos*(z+.5)+.04});
+      }
+      this.tileElevation=null;
+    }
     const all=this.staticFaces.concat(this.faces).sort((a,b)=>a.depth-b.depth);
     ctx.save();
     const bg=ctx.createLinearGradient(0,0,0,h);
@@ -329,24 +340,15 @@ class RogueWorld3D {
     for(const face of all) {
       ctx.beginPath();
       face.points.forEach((p,i)=>i ? ctx.lineTo(...p) : ctx.moveTo(...p));
-      if(face.stroke){
+      if(face.ink){
+        const [x,z]=face.ink,s=this.floorInk.width/d.width,[a,b,,c]=face.points;
+        ctx.save();ctx.clip();
+        ctx.transform(b[0]-a[0],b[1]-a[1],c[0]-a[0],c[1]-a[1],a[0],a[1]);
+        ctx.drawImage(this.floorInk,x*s,z*s,s,s,0,0,1,1);ctx.restore();
+      }else if(face.stroke){
         ctx.lineWidth=Math.max(1,this.projection.scale*(face.deep?.052:.025));
         ctx.strokeStyle='rgba(36,23,28,.72)';ctx.stroke();
       }else{ctx.closePath(); ctx.fillStyle=face.fill; ctx.fill();}
-    }
-    if(d.field&&!game.practice&&game.state==='IN_GAME'){
-      const mark=(i,color,size)=>{
-        const [x,y]=this.project(i%d.width+.5,.07,Math.floor(i/d.width)+.5);
-        ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2;
-        ctx.ellipse(x,y,this.projection.scale*size,this.projection.scale*size*.7,0,0,Math.PI*2);
-        ctx.stroke();
-      };
-      for(const i of [...d.field.pads,...d.field.weather]){
-        if(!d.field.used.includes(i))mark(i,hotTile(game,i)?'#ff6030':'#7afaff',.32);
-      }
-      const next=candidates(game)[0];
-      if(next)mark(indexOfTile(d,next),'#ffc55d',.43);
-      for(const e of d.enemies)if(!e.dead&&e.warning)for(const i of e.warning)mark(i,'#ff5826',.38);
     }
     drawMarkers(ctx,game,(x,y,z)=>this.project(x+.5,y,z+.5));
     for(const ft of game.floatingTexts) {
@@ -365,6 +367,7 @@ window.RogueWorld3D = RogueWorld3D;
 function drawMarkers(ctx,g,project,inWorld=false){
   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowBlur=0;
   const d=g.dungeon;
+  if(g.state!=='TITLE_SCREEN')paintKey(ctx,g,project,inWorld);
   const target=g.nearbyTrap();
   const wave=Math.sin(performance.now()*.005);
   function outline(x,y,h,r,color,width){
@@ -404,8 +407,8 @@ function drawMarkers(ctx,g,project,inWorld=false){
     ctx.strokeStyle='#fff4ac';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);
   }
   for(const e of g.dungeon.enemies){
-    if(e.dead||e.hp>=e.maxHp)continue;
-    const [x,y]=project(e.renderX,e.data.family==='giant'?1.57:e.data.family==='witch'?1.32:e.data.family==='dragon'?1.34:e.type==='slime'?.9:1.17,e.renderY),count=e.maxHp/20;
+    if(e.dead||!e.boss&&e.hp>=e.maxHp)continue;
+    const [x,y]=project(e.renderX,e.boss?2.15:e.data.family==='giant'?1.57:e.data.family==='witch'?1.32:e.data.family==='dragon'?1.34:e.type==='slime'?.9:1.17,e.renderY),count=e.maxHp/20;
     ctx.font='bold 13px Arial';ctx.fillStyle='#231c30dd';ctx.fillRect(x-count*6-2,y-8,count*12+4,16);
     for(let i=0;i<count;i++){
       ctx.fillStyle=i*20<e.hp?'#ff5365':'#797286';ctx.fillText('♥',x+(i-(count-1)/2)*12,y);

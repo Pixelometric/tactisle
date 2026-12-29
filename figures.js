@@ -121,6 +121,7 @@ function guardianPalette(e){
 function makeFigure(view,e){
   const T=THREE,group=new T.Group(),legs=[],arms=[];
   const {oval:o,lathe,sweep:s,joint}=figureBuilder(T,view.figurePaint??=figureMaterial(T));
+  if(e?.boss)return beastFigure(view,e,group,o,s,joint);
   const hero=!e,family=e?.data.family,species=e?.data.name||'';
   const wing=family==='wing',paw=family==='paw',horn=family==='horn',scale=family==='scale';
   const {face,hair,coat,trim,scarf,iris}={...guardianPalette(e),...(!e?costumes[view.outfit]:{})};
