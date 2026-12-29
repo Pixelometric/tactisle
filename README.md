@@ -58,3 +58,5 @@ Patch 2.0 build: see the v2.0 release. Play: https://pixelometric.itch.io/tactis
 Privacy: see PRIVACY.md — no cookies/analytics; leaderboard stores nickname + score only.
 
 © 2026 Pixelometric Games. All rights reserved.
+
+[![Featured on VibeCodingList](https://vibecodinglist.com/assets/embed-widget/featured-on-badge-dark.png)](https://vibecodinglist.com/projects/tactisle-1?utm_source=vcl_badge&utm_medium=builder_site&utm_campaign=listed_badge&utm_content=tactisle-1)
