@@ -1,5 +1,11 @@
 # Tactisle — Every tile remembers
 
+## Patch 2.1 — global leaderboard open
+- The global leaderboard is open: Endless runs and completed Sprint runs auto-post under your nickname.
+- New 5-step PiP intro to get you playing fast.
+- Recovery tools: Mending Resin, Warp Stone, Trap Kit and Purify Vial.
+- Explorer badges to earn, plus UI polish. Play at https://pixelometric.itch.io/tactisle
+
 Free browser turn-based island strategy by **Pixelometric Games**. Third visit to any tile collapses it.
 
 ▶ Play: https://pixelometric.github.io/tactisle/ · https://pixelometric.itch.io/tactisle
@@ -48,3 +54,5 @@ Patch 2.0 build: see the v2.0 release. Play: https://pixelometric.itch.io/tactis
 🎬 Watch the [Tactisle Patch 2.0 Trailer](https://youtu.be/wMar_oA6vHI) — also attached as `trailer-final.mp4` to the [v2.0 release](https://github.com/Pixelometric/tactisle/releases/tag/v2.0). This trailer contains AI-generated / altered content.
 
 #Tactisle #IndieGame #GameDev #AI #AIGenerated #Viral
+
+© 2026 Pixelometric Games. All rights reserved.
