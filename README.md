@@ -42,3 +42,9 @@ Visuals made with AI. Vibecoded / AI-assisted with Codex, disclosed.
 - New SFX and ambience
 
 Patch 2.0 build: see the v2.0 release. Play: https://pixelometric.itch.io/tactisle
+
+## Patch 2.0 Trailer
+
+🎬 Watch the [Tactisle Patch 2.0 Trailer](https://youtu.be/wMar_oA6vHI) — also attached as `trailer-final.mp4` to the [v2.0 release](https://github.com/Pixelometric/tactisle/releases/tag/v2.0). This trailer contains AI-generated / altered content.
+
+#Tactisle #IndieGame #GameDev #AI #AIGenerated #Viral
