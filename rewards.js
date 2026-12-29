@@ -14,6 +14,7 @@ const blessings={
 const capacity=g=>g.perks.includes('Lucky pocket')?8:6;
 const weight=g=>Object.values(g.inventory).reduce((a,b)=>a+b,0);
 function offerSupply(g,key){
+  if(!g.practice&&g.inventory[key]<3){g.pending.push({kind:'swap',key});return false}
   introduce(g,key);
   if(weight(g)<capacity(g)&&g.inventory[key]<3){
     g.inventory[key]++;
@@ -23,61 +24,6 @@ function offerSupply(g,key){
     g.score+=40;g.addFloatingText(g.playerX,g.playerY,'Stack full · +40','#ffdc73');
   }else g.pending.push({kind:'swap',key});
   return false;
-}
-function rewards(g){
-  if(g.practice||g.state!=='IN_GAME'||g.turn||!g.pending.length)return;
-  const dlg=document.getElementById('reward');
-  if(dlg.open)return;
-  g.nextStep=null;
-  const task=g.pending[0],choices=dlg.querySelector('section');
-  dlg.querySelector('h2').textContent=({swap:'Make room for '+ITEMS[task.key]?.name,perk:'Choose a blessing',warp:'Choose a landing',gold:'Golden coffer',curse:'Thorn coffer'})[task.kind];
-  choices.replaceChildren();
-  function accept(fn){
-    g.pending.shift();fn();dlg.close();g.updateInventoryUI();g.updateHUD();checkpoint(g);rewards(g);
-  }
-  function add(title,desc,icon,fn){
-    const btn=document.createElement('button');
-    btn.innerHTML=(gearArt[icon]?gearIcon(icon):enamel(icon))+'<span><b>'+title+'</b>'+desc+'</span>';
-    btn.onclick=()=>accept(fn);
-    choices.appendChild(btn);
-  }
-  if(task.kind==='swap'){
-    // Earlier offers in the queue can fill this stack before the choice opens.
-    if(g.inventory[task.key]>=3){
-      accept(()=>offerSupply(g,task.key));
-      return;
-    }
-    for(const [k,n] of Object.entries(g.inventory))if(n&&k!==task.key)add('Leave one '+ITEMS[k].name,n+' held',k,()=>{g.inventory[k]--;g.inventory[task.key]++});
-  }else if(task.kind==='perk'){
-    for(const key of task.options)add(key,blessings[key],'medal',()=>{g.perks.push(key);g.sound.play('portal')});
-  }else if(task.kind==='warp'){
-    for(const t of task.options)add(t.label,distance(t,g.dungeon.portalPos)+' tiles from the portal by grid distance','warp',()=>{
-      if(task.free)g.dungeon.field.ghostUsed=true;
-      else {g.usedSupply=true;g.inventory.warp--;g.progress('supplies')}
-      moveTo(g,t.x,t.y);g.sound.play('warp');
-    });
-  }else if(task.kind==='gold'){
-    for(const k of ['health','bomb','scanner'])add(ITEMS[k].name,ITEMS[k].desc,k,()=>offerSupply(g,k));
-  }else if(task.kind==='curse'&&g.hp>20){
-    add('Trade one heart','Gain a bomb and a shield','shield',()=>{g.hp-=20;g.harmed=true;offerSupply(g,'bomb');offerSupply(g,'shield')});
-  }
-  add(task.kind==='warp'?'Cancel':'Pass',task.kind==='warp'?'Stay here':'Keep moving','play',()=>{});
-  dlg.oncancel=e=>{e.preventDefault();accept(()=>{})};
-  dlg.showModal();
-}
-function warpChoices(g,free=false){
-  const d=g.dungeon,options=[];
-  for(let y=1;y<d.height-1;y++)for(let x=1;x<d.width-1;x++){
-    const t={x,y},i=y*d.width+x;
-    if(distance(heroPoint(g),t)>(free?2:4)||!g.safeLanding(x,y)||hotTile(g,i)||d.enemies.some(e=>!e.dead&&e.warning?.includes(i)))continue;
-    if([d.stamp,...d.items].some(p=>p.x===x&&p.y===y)||d.field.pads.includes(i)||d.field.weather.includes(i))continue;
-    const dx=x-g.playerX,dy=y-g.playerY;
-    const label=[dx?Math.abs(dx)+(dx>0?' east':' west'):'',dy?Math.abs(dy)+(dy>0?' south':' north'):''].filter(Boolean).join(', ');
-    options.push({x,y,label});
-  }
-  options.sort((a,b)=>distance(a,d.portalPos)-distance(b,d.portalPos));
-  if(!options.length)return g.showToast('No clear landing nearby');
-  g.pending.push({kind:'warp',options:options.slice(0,3),free});rewards(g);
 }
 function milestone(g){
   if(g.mode!=='endless')return;
@@ -90,3 +36,110 @@ function milestone(g){
   else g.pending.push({kind:'gold'});
 }
 
+
+// Choices live only on this island. Turning, walking and using the belt remain available.
+function rewards(g,redraw=false){
+ if(!g.liveUI||g.practice||g.state!=='IN_GAME'||g.turn)return;
+ const el=rankEl('loot'),task=g.pending[0];
+ if(!task){el.hidden=true;g.lootTask=null;drainNotes(g);return}
+ if(g.lootTask===task&&!redraw&&g.offerCount===g.pending.length&&g.offerWeight===weight(g))return;
+ g.offerWeight=weight(g);
+ g.offerCount=g.pending.length;
+ const fresh=g.lootTask!==task;
+ notifyGlow(el,task.kind==='curse'?'danger':['health','antidote','repair'].includes(task.key)?'heal':task.kind==='perk'||task.key==='warp'?'magic':'loot');
+ g.lootTask=task;el.hidden=false;el.replaceChildren();
+ if(fresh){
+   clearTimeout(g.noteTimer);g.noteTimer=null;rankEl('notice').hidden=true;
+   popIn(g,el);audioCue(g,850,.19);
+ }
+ const item=ITEMS[task.key],full=weight(g)>=capacity(g);
+ const bar=document.createElement('small');
+ bar.textContent='Island '+g.level+' only · '+g.pending.length+' waiting';
+ const content=document.createElement('div');
+ content.innerHTML=(item?gearIcon(task.key):enamel('medal'))+'<div><b></b><p></p></div>';
+ const title=content.querySelector('b'),copy=content.querySelector('p');
+ title.textContent=item?.name||({gold:'Golden coffer',perk:'Choose a blessing',curse:'Thorn coffer'})[task.kind];
+ copy.textContent=item?.desc||'Choose before you cross the portal.';
+ const buttons=document.createElement('footer');el.append(bar,content,buttons);
+ function option(label,fn,icon,desc){
+   const b=document.createElement('button');if(icon)b.innerHTML=gearIcon(icon);
+   b.append(label);if(desc){const small=document.createElement('small');small.textContent=desc;b.append(small)}
+   b.onclick=()=>{
+     if(g.turn||g.loading||task!==g.pending[0]||g.state!=='IN_GAME')return;
+     fn();
+   };buttons.append(b);
+ }
+ function accept(fn){
+   g.pending.shift();fn?.();g.updateInventoryUI();g.updateHUD();checkpoint(g);rewards(g);
+ }
+ function keep(drop){
+   if(g.inventory[task.key]>=3)return accept(()=>g.score+=40);
+   if(weight(g)>=capacity(g)){
+     if(!drop||!g.inventory[drop]){
+       copy.textContent='Pack full. Drop one item to keep '+item.name+'.';
+       buttons.replaceChildren();
+       for(const [key,n] of Object.entries(g.inventory))if(n&&key!==task.key)
+         option('×'+n,()=>keep(key),key,ITEMS[key].name);
+       option('Back',()=>rewards(g,true));return;
+     }
+     g.inventory[drop]--;
+   }
+   accept(()=>{
+     g.inventory[task.key]++;remember('item.'+task.key);
+     g.sound.play('item');g.showToast('Kept '+item.name);
+   });
+ }
+ if(item)option(g.inventory[task.key]>=3?'+40 points':full?'Keep · swap':'Keep',()=>keep());
+ if(task.kind==='gold')for(const k of ['health','bomb','scanner','repair'])
+   option(ITEMS[k].name,()=>accept(()=>offerSupply(g,k)),k);
+ if(task.kind==='perk')for(const k of task.options)
+   option(k,()=>accept(()=>g.perks.push(k)),null,blessings[k]);
+ if(task.kind==='curse'){
+   copy.textContent='Give one heart for a bomb and shield. You need more than one heart.';
+   if(g.hp>20)option('Trade',()=>{if(g.hp>20)accept(()=>{g.hp-=20;g.harmed=true;offerSupply(g,'bomb');offerSupply(g,'shield')});else rewards(g,true)});
+ }
+ option('Leave',()=>accept());
+ if(g.pending.length>1)option('Next ›',()=>{g.pending.push(g.pending.shift());checkpoint(g);rewards(g)});
+}
+function warpChoices(g,free=false){
+ const d=g.dungeon,options=[];
+ for(let y=1;y<d.height-1;y++)for(let x=1;x<d.width-1;x++){
+   const t={x,y},i=y*d.width+x;
+   if(distance(heroPoint(g),t)>(free?2:4)||!g.safeLanding(x,y)||hotTile(g,i)||d.enemies.some(e=>!e.dead&&e.warning?.includes(i)))continue;
+   if([d.stamp,...d.items].some(p=>p&&p.x===x&&p.y===y)||d.field.special?.some(t=>t.i===i)||d.field.pads.includes(i)||d.field.weather.includes(i))continue;
+   options.push(t);
+ }
+ aimAt(g,'warp',options,free);
+}
+function repairChoices(g){
+ const options=[],d=g.dungeon;
+ for(const [dx,dy] of [[0,0],[0,1],[0,-1],[1,0],[-1,0]]){
+   const x=g.playerX+dx,y=g.playerY+dy;
+   if(d.visits[y*d.width+x]===2)options.push({x,y});
+ }
+ aimAt(g,'repair',options,false);
+}
+function aimAt(g,key,options,free){
+ cancelLanding(g);
+ if(!options.length)return g.showToast(key==='warp'?'No clear landing nearby':'Stand on or beside a deep crack first.');
+ g.targeting={key,options,free};g.nextStep=null;
+ const b=rankEl('target-cancel');b.hidden=false;
+ b.textContent=(key==='warp'?'Tap a violet tile to warp':'Tap a green crack to repair')+' · Cancel ×';
+ b.onclick=()=>cancelLanding(g);
+}
+function cancelLanding(g){
+ const active=g.targeting;g.targeting=null;if(g.liveUI){rankEl('target-cancel').hidden=true;if(active)drainNotes(g)}
+}
+function selectLanding(g,{x,y}){
+ const {key,options,free}=g.targeting;
+ if(g.turn||g.loading||g.collapse||(!free&&!g.inventory[key])||!g.overlayGuide.classList.contains('hidden'))return;
+ if(!options.some(t=>t.x===x&&t.y===y))return g.showToast('Choose a glowing tile or cancel');
+ cancelLanding(g);
+ if(free)g.dungeon.field.ghostUsed=true;
+ else {g.inventory[key]--;g.usedSupply=true;g.progress('supplies')}
+ if(key==='repair'){
+   g.dungeon.visits[y*g.dungeon.width+x]=1;g.dungeon.landings++;
+   g.spawnBurst(x,y,'#95ff8a',10);g.showToast('Tile mended · One safe return');
+ }else moveTo(g,x,y);
+ g.sound.play('warp');g.updateInventoryUI();g.updateHUD();checkpoint(g);
+}

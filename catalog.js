@@ -207,6 +207,7 @@ const ITEMS = {
     desc: 'Select a clear landing within four tiles.',
     key: '6'
   },
+  repair:{id:'repair',name:'Mending Resin',color:'#97ed89',shortEffect:'Repair a deep crack',desc:'Choose a twice-visited tile here or one step away. Restore one safe return without spending a turn.',key:'8'},
   kit: {
     id:'kit', name:'Trap Kit', color:'#edd782', shortEffect:'Disarm',
     desc:'Spend this kit and one turn to clear the adjacent highlighted trap. Found in chests.', key:'T'

@@ -4,7 +4,7 @@ const habitats={
  desert:['Storm Roc','wing','Gale Falcon','Wind ramp','Leap over a tile to a safe landing.','Dives along a marked flight path.','#ffc354'],
  cave:['Crystal Golem-beast','scale','Shard Newt','Twin gate','Jump to the matching violet gate if clear.','Raises a temporary crystal wall after charging.','#65efe8'],
  magma:['Moon Serpent','paw','Dusk Fox','Brittle bridge','One landing makes two cracks. Never return.','Calls foxes into the arena.','#cc97ff'],
- tundra:['Reef Crab','scale','Reef Viper','Ice slick','Slide one safe tile forward.','Sidesteps on a charge. Its shell deflects plain strikes.','#ff7957']
+ tundra:['Reef Crab','scale','Reef Viper','Ice slick','Slide one safe tile forward.','Sidesteps on a charge. Its shell resists knockback.','#ff7957']
 };
 function arenaPlan(b){
  const n=b.boardSize,m=n>>1,water=new Set(),gardens=new Map(),passage=new Set();
@@ -77,12 +77,14 @@ function strikeBoss(g,e,dx,dy){
  const can=g.isTileWalkableForEnemy(x,y,e)&&!sealed(d,i)&&i!==indexOfTile(d,d.portalPos);
  g.world3d?.strike?.(null,dx,dy);g.world3d?.impact?.(e,dx,dy,32);g.sound.play('slash');
  g.steps++;g.brace=false;
- if(can&&(spike||d.visits[i])){
-   if(spike)spike.triggered=true;
+ const hazard=can&&(spike||d.visits[i]);
+ if(hazard||e.swordMark){
+   e.swordMark=false;
+   if(hazard&&spike)spike.triggered=true;
    e.hp-=20;e.warning=null;e.pushed=g.steps;
    g.spawnBurst(x,y,e.data.color,16);g.addFloatingText(x,y,'−1 ♥','#ffd35a');
    if(!e.hp){
-     e.dead=true;g.progress('bosses','wins');g.score+=1000;g.hp=Math.min(g.maxHp,g.hp+20);
+     e.dead=true;g.progress('bosses','wins');g.score+=1000;g.addFloatingText(e.x,e.y,'+1000','#ffd35a');g.hp=Math.min(g.maxHp,g.hp+20);
      d.field.edge=0;delete d.field.wall;
      g.showToast('Portal open · +1,000 gold · Heal up to 1 ♥');
      g.sound.play('enemy_death');
@@ -90,14 +92,14 @@ function strikeBoss(g,e,dx,dy){
      d.field.edge++;
      const m=n>>1;
      const spot=[[m,m],[m-2,m],[m+2,m],[m,m-2],[m,m+2]].find(([a,b])=>g.safeLanding(a,b)&&!sealed(d,b*n+a));
-     place(e,...(spot||[x,y]));
+     if(spot)place(e,...spot);else if(can)place(e,x,y);
      e.cooldown=false;
      if(e.hp===20||g.biome.climate==='magma')summon(g,e);
      g.showToast('Arena shrinks · Avoid the red rim · '+e.hp/20+' ♥ left');
    }
  }else{
    if(can&&g.biome.climate!=='tundra'){place(e,x,y);e.warning=null}
-   g.showToast('Aim for a trap or a cracked tile behind the guardian.');
+   e.swordMark=true;g.showToast('Armor cracked · Strike again to take a heart!');
  }
  g.beginResponse(.09);
 }

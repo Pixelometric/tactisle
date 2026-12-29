@@ -5,7 +5,7 @@
  */
 class DungeonGenerator {
   static generate(level, baseBiome) {
-    const plan=expeditionLayout(baseBiome);
+    const plan=baseBiome.arena?arenaPlan(baseBiome):expeditionLayout(baseBiome);
     const {map,width,height,playerPos,portalPos,passage}=plan;
 
     // Available tiles for traps, items & enemies

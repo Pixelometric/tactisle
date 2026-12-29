@@ -26,7 +26,7 @@ class Atmosphere {
     const rim=new THREE.DirectionalLight(0xb0dfff,.68);
     rim.position.set(4,3,-7);world.add(rim);
     const portal=game.dungeon.portalPos;
-    this.beacon=new THREE.PointLight(0x42ffe7,1.45,2.3);
+    this.beacon=new THREE.PointLight(0x42ffe7,2.1,2.65);
     this.beacon.position.set(portal.x+.5,.53,portal.y+.5);
     world.add(this.beacon);
   }
@@ -175,9 +175,11 @@ class Atmosphere {
     }
     const portal=g.dungeon.portalPos,X=portal.x+.5,Z=portal.y+.5;
     const tint=costumes[v.outfit]?.portal||'#39eedd';
-    halo(...project(X,.17,Z),scale*.65,tint,.52);
+    const pulse=g.settings?.reduce?0:Math.sin(t*2.5);
+    halo(...project(X,.17,Z),scale*(.88+.04*pulse),tint,.74);
+    halo(...project(X,.35,Z),scale*.38,'#bcfff9',.46+.06*pulse);
     if(!g.settings?.reduce){
-      for(let j=0;j<8;j++)halo(...project(X,.2+j*.135,Z),scale*(.33-.018*j),tint,.19-.016*j);
+      for(let j=0;j<8;j++)halo(...project(X,.2+j*.135,Z),scale*(.38-.018*j),tint,.25-.02*j);
       for(let k=0;k<2;k++){
         const u=(t*.75+k*.5)%1;
         ring(X,Z,.23*(1-u*.7),.25+u*.91,'#a6ffed',.65*(1-u),1.6);
@@ -189,7 +191,7 @@ class Atmosphere {
     }
     for(let i=0;i<14;i++){
       const u=(t*.63+i*.618)%1,a=i*2.4+t*1.2;
-      halo(...project(X+.24*Math.cos(a),u*.94,Z+.24*Math.sin(a)),4,'#8afff8',Math.sin(u*3.14));
+      halo(...project(X+.24*Math.cos(a),u*.94,Z+.24*Math.sin(a)),5.5,'#aafffa',Math.sin(u*3.14));
     }
     for(const [a,b,c,d] of this.drift){
       const snow=this.id==='tundra';
@@ -237,7 +239,7 @@ class Atmosphere {
     }
     ctx.restore();
     ctx.save();
-    if(g.settings?.quality!=='Low'&&w>=760&&globalThis.location&&g.state==='IN_GAME'){ 
+    if(!(now<g.cameraActiveUntil)&&g.settings?.quality!=='Low'&&!(g.world3d?.quality<.78)&&w>=760&&globalThis.location&&g.state==='IN_GAME'){ 
       // Blur a quarter-size emission mask only, never read pixels back from WebGL.
       const light=this.bloom??=document.createElement('canvas');
       const bw=Math.ceil(w/4),bh=Math.ceil(h/4);

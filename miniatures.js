@@ -396,6 +396,17 @@ function poolTile(view,d,x,z,id){
   let falling=false;
   for(const [a,b] of [[0,-1],[-1,0],[1,0],[0,1]]){
     const u=x+a,v=z+b,idx=v*n+u;
+    if(d.water.has(idx)&&(!u||!v||u===n-1||v===n-1)){
+      view.falls.push([X+a*.49,Z+b*.49,-.32,-a,-b,lava,-1.06]);
+      // Join the pond lip to sea level, including both exposed edges at corners.
+      for(let j=-4;j<=4;j++){
+        const L=X+a*.49+b*j*.111,B=Z+b*.49+a*j*.111;
+        const tint=lava?(j%3?'#f96829':'#ffbc48'):(j%3?'#3ebecb':'#90edf2');
+        p('box',L,-.77,B,.119,.89,.119,tint);
+        p('round',L+a*.046,-1.06,B+b*.046,.2,.14,.19,lava?'#ffc851':'#d8ffff');
+      }
+      continue;
+    }
     if(d.water.has(idx)||d.bridges.has(idx))continue;
     const h=d.heights[v][u]+(d.map[v][u]?.1:0);
     if(!falling&&view.falls.length<3&&h>=.23&&!d.occupied?.has(idx)&&!d.gardens.has(idx)){

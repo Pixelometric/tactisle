@@ -7,15 +7,19 @@ const preferences={
  hand:['Movement pad','Left','Right'],
  size:['Text','Standard','Large'],
  contrast:['Tile contrast','Standard','High','Blue / amber'],
+ markings:['Map labels',false],hints:['Island hints',true],
  reduce:['Reduced motion',false],shake:['Impact flash',true],buzz:['Haptics',false],
- music:['Music',24],ambient:['Ambience',20],effects:['Effects',55],
- outfit:['Trail outfit','Sunrise','Lagoon','Plum','Midnight']
+ music:['Music',24],ambient:['Ambience',20],effects:['Effects',55]
 };
+const outfits=['Sunrise','Lagoon','Plum','Midnight'];
+function savePreferences(settings){
+  try{localStorage.setItem('rg-settings-v2',JSON.stringify(settings))}catch{}
+}
 function setupPreferences(g){
   let stored={};
   try{stored=JSON.parse(localStorage.getItem('rg-settings-v2')||'{}')}catch{}
   const by=id=>document.getElementById(id),panel=by('settings'),form=by('options');
-  const s=g.settings={};
+  const s=g.settings={outfit:outfits.includes(stored?.outfit)?stored.outfit:outfits[0]};
   for(const [key,[label,initial,...values]] of Object.entries(preferences)){
     const row=document.createElement('label'),field=document.createElement(values.length?'select':'input');
     row.textContent=label;
@@ -35,20 +39,13 @@ function setupPreferences(g){
     field.id='pref-'+key;
     field.oninput=()=>{
       s[key]=field.type==='checkbox'?field.checked:field.type==='range'?Number(field.value):field.value;
-      try{localStorage.setItem('rg-settings-v2',JSON.stringify(s))}catch{}
+      if(key==='hints'&&g.dungeon)updateHints(g);
+      savePreferences(s);
       applyPreferences(g);mixAudio(g);
     };
     row.appendChild(field);form.appendChild(row);
   }
-  const open=()=>{
-    const options=by('pref-outfit').options;
-    for(let i=0;i<options.length;i++){
-      const required=i*4;
-      options[i].disabled=g.earnedCount<required;
-      options[i].textContent=preferences.outfit[i+1]+(options[i].disabled?' · '+required+' achievements':'');
-    }
-    panel.showModal();
-  };
+  const open=()=>panel.showModal();
   by('home-settings').onclick=by('game-settings').onclick=open;
   by('settings-close').onclick=()=>panel.close();
   by('camera-more').onclick=()=>{
@@ -59,9 +56,7 @@ function setupPreferences(g){
   const unlock=()=>{
     if(!g.music){
       g.music=new Audio();g.music.loop=true;
-      const attach=()=>{g.music.src=wayfinderTrack;mixAudio(g)};
-      if(typeof wayfinderTrack!=='undefined')attach();
-      else document.addEventListener('track-ready',attach,{once:true});
+      g.music.src='wayfinder.mp3';mixAudio(g);
       g.sound.init();
       startWind(g);
     }
@@ -99,6 +94,11 @@ function mixAudio(g){
   if(g.wind){
     const t=g.sound.ctx.currentTime;
     g.wind.level.gain.setTargetAtTime(quiet?0:s.ambient*.001,t,.1);
+    if(!g.wind.breeze){
+      const ctx=g.sound.ctx,lfo=ctx.createOscillator(),depth=ctx.createGain();
+      lfo.frequency.value=.094;depth.gain.value=60;
+      lfo.connect(depth);depth.connect(g.wind.filter.frequency);lfo.start();g.wind.breeze=lfo;
+    }
     g.wind.filter.frequency.setTargetAtTime(({forest:650,tundra:1050,magma:190,cave:340,desert:860})[g.biome?.climate]||520,t,.4);
   }
 }

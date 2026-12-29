@@ -114,10 +114,10 @@ function animateGardens(view,seconds){
     add(X-.042*dz,-.304,Z+.042*dx,.058,.029,.065,'#f4451a',0,-a);
     for(const k of [-1,1])add(X+.101*dz+k*.013*dx,-.316,Z-.101*dx+k*.013*dz,.028,.022,.067,tint,0,-a+wag+k*.47);
   }
-  for(const [x,z,h,a,b,lava] of view.falls)for(let j=0;j<16;j++){
+  for(const [x,z,h,a,b,lava,base=-.308] of view.falls)for(let j=0;j<16;j++){
     const u=(seconds*1.49+j*.618)%1,q=.284*Math.cos(j*4.1);
     const splash=j>9;
-    const H=splash?-.296+.58*u*(1-u):h-(h+.308)*u*u;
+    const H=splash?base+.012+.58*u*(1-u):h-(h-base)*u*u;
     const out=splash?.08+u*.216:.048+u*.034;
     add(x+b*q-a*out,H,z+a*q-b*out,.037,splash?.051:.166,.04,lava?'#ffac4c':'#f2ffff',0);
   }
@@ -197,6 +197,7 @@ function stockRelics(d){
     ['Sunberry coffer','health','#ce3852'],
     ['Tidekeeper vault','shield','#1465ae'],
     ['Nightbloom trove','multiplier','#863aa8'],
+    ['Mosswood cache','repair','#508550'],
     ['Firecracker box','bomb','#c5521c']
   ];
   const [name,extra,lacquer]=choices[Math.floor(roll('loot')*choices.length)];

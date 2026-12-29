@@ -48,7 +48,7 @@ function tileSprite(kind){
  const c=canvas.getContext('2d'),color=kind==='portal'?'#42fff5':tileStyles[kind][0];
  c.scale(2,2);c.translate(36,43);
  const haze=c.createRadialGradient(0,0,1,0,0,32);
- haze.addColorStop(0,color+'ea');haze.addColorStop(.45,color+'99');haze.addColorStop(1,color+'00');
+ haze.addColorStop(0,color+'fb');haze.addColorStop(.45,color+'b8');haze.addColorStop(1,color+'00');
  c.save();c.scale(1,.74);c.fillStyle=haze;c.fillRect(-32,-32,64,64);c.restore();
  c.lineCap='round';c.lineJoin='round';
  if(kind==='portal'){
@@ -104,7 +104,7 @@ function enemyIcon(name,type){
 }
 function enemyInfo(g,e){
  const type=e.boss?'boss-'+g.biome.climate:school(e);
- return [type,e.data.name,e.boss?habitats[g.biome.climate][5]+' Strike it toward spikes or cracked tiles to remove a heart. Dodge the red path. Defeat it to unlock the portal.':enemyTips[type]||'Move next to it and strike.'];
+ return [type,e.data.name,e.boss?habitats[g.biome.climate][5]+' Two sword hits take one heart. Push it onto a trap or crack to take a heart immediately. Dodge the red path. Defeat it to unlock the portal.':enemyTips[type]||'Move next to it and strike.'];
 }
 function recordEnemies(g){
  if(g.practice||g.state!=='IN_GAME')return;
@@ -116,21 +116,19 @@ function recordEnemies(g){
    g.newFoes??=new Set();g.newFoes.add(id);
  }
 }
-function confirmRun(title,action){
+function confirmRun(g,title,action){
  discovery(title,'End current run',action).textContent='Your achievements and records stay. This run cannot be resumed.';
  const box=document.getElementById('discovery'),back=box.querySelector('#brief');
- back.hidden=false;back.textContent='Keep playing';back.onclick=()=>box.close();box.oncancel=null;back.focus();
+ back.hidden=false;back.textContent='Keep playing';back.onclick=()=>{
+   box.close();
+   g.overlayGuide.classList.add('hidden');
+   if(g.pausedRun)transition(g,'Resuming your island',()=>g.startNewGame());
+ };box.oncancel=null;back.focus();
 }
 function meetEnemy(g){
  if(!g.overlayGuide.classList.contains('hidden')||!g.newFoes?.size||g.turn||g.practice||g.state!=='IN_GAME'||document.querySelector('dialog[open]'))return;
- const body=discovery(g.newFoes.size===1?'New guardian':'New guardians','Continue',()=>rewards(g));
  for(const id of g.newFoes){
-   const info=g.encounters[id],row=document.createElement('article');
-   row.innerHTML='<div><strong></strong><span></span></div>';
-   row.prepend(enemyIcon(info.name,id));
-   row.querySelector('strong').textContent=info.name;
-   row.querySelector('span').textContent=info.desc;
-   body.append(row);
+   const info=g.encounters[id];notice(g,info.name,info.desc.split('.')[0],enemyIcon(info.name,id),'map',info.desc,'danger');
  }
  g.newFoes.clear();checkpoint(g);
 }
@@ -144,14 +142,18 @@ function islandTiles(g){
 }
 function updateHints(g){
  const el=document.getElementById('island-hints');
- el.replaceChildren();
  const d=g.dungeon;
  d.tileEffects=islandTiles(g);
  const types=new Set(d.tileEffects.values());
- const title=document.createElement('strong');title.textContent='Map Legends';el.append(title);
+
  const tips={hide:'Hide from pursuit',slide:'Slide forward',jump:'Jump ahead',bounce:'Bounce ahead',fragile:'Cross only once',link:'Warp to its pair',heat:'Burns every 3 turns',dust:'Shorter sight',ward:'Clear blindness',wind:'Move east',tide:'Rising water',shift:'Alternating danger',mist:'Reduced sight',prize:({8:'Gain armor',9:'Disable traps',11:'Gain 400 points',15:'Get an elixir'})[d.field.kind],fire:'Move away'};
  if(d.field.edge||Object.values(d.field.trails).some(until=>until>=g.steps)||[...d.tileEffects.keys()].some(i=>hotTile(g,i)))types.add('fire');
- for(const kind of new Set(d.enemies.filter(e=>!e.dead&&e.warning?.length).map(e=>attackKind(g,e)).filter(Boolean))){
+ const attacks=new Set(d.enemies.filter(e=>!e.dead&&e.warning?.length).map(e=>attackKind(g,e)).filter(Boolean));
+ const key=[...attacks,'/',...types,d.field.kind,!!g.practice,g.settings.hints].join('|');
+ if(el._legend===key)return;
+ el._legend=key;el.replaceChildren();
+ const title=document.createElement('strong');title.textContent='Map Legends';el.append(title);
+ for(const kind of attacks){
    const line=document.createElement('span');line.append(attackIcon(kind),attackStyles[kind][0]+' · Dodge');el.append(line);
  }
  for(const type of [...types].reverse()){
@@ -191,6 +193,11 @@ function boardIcon(kind,g){
 }
 function tileKey(g){
  const dlg=document.getElementById('fieldbook'),list=dlg.querySelector('section');
+ renderLegend(g,list);
+ dlg.querySelector('button').onclick=()=>dlg.close();
+ if(!dlg.open)dlg.show();
+}
+function renderLegend(g,list){
  const d=g.dungeon,f=d.field;
  list.replaceChildren();
  function heading(text){const h=document.createElement('h3');h.textContent=text;list.append(h)}
@@ -200,7 +207,7 @@ function tileKey(g){
    const copy=document.createElement('span');copy.append(b,desc);p.append(copy);list.append(p);
  }
  heading('On this island');
- if(f.kind)row(...events[f.kind],undefined,padTypes[f.kind]||null);
+ if(events[f.kind])row(...events[f.kind],undefined,padTypes[f.kind]||null);
  for(const type of new Set(islandTiles(g).values())){
    if(!tileStyles[type]||type===padTypes[f.kind])continue;
    const [color,label,desc]=tileStyles[type];row(label,desc,color,type);
@@ -208,6 +215,9 @@ function tileKey(g){
  row('Portal',bossAlive(d)?'Beat the boss to open the portal.':'Reach the turquoise light to finish.','#43d9da','portal');
  row('Jewel','Collect it for a compass and 200 points.','#ffbd32',boardIcon('jewel',g));
  row('Spikes','Go around or use a Trap Kit from beside them.','#fc7645',boardIcon('spikes',g));
+ heading('Ailments');
+ row('Poison','When the counter reaches zero you lose half a heart. Use a Purify Vial before the next turn.',undefined,gearIconNode('antidote'));
+ row('Curse','Your sight shrinks for the turns shown by your hearts. A Purify Vial clears both effects and protects you for three turns.');
  heading('Your next move');
  row('Mint edge','You can step to a neighbouring tile.','#72e8d0',boardIcon('step',g));
  row('Light crack','One safe return. The starting tile counts.',undefined,boardIcon('trail',g));
@@ -229,8 +239,11 @@ function tileKey(g){
  const past=Object.entries(g.encounters||{}).filter(([,info])=>!foes.has(info.name));
  if(past.length&&!g.practice)heading('Earlier in this run');
  for(const [id,info] of g.practice?[]:past)row(info.name,info.desc,undefined,enemyIcon(info.name,id));
- dlg.querySelector('button').onclick=()=>dlg.close();
- dlg.showModal();list.scrollTop=0;remember('key');
+ if(g.recent?.some(r=>r.dest==='map')){
+   heading('Recent discoveries');
+   for(const r of g.recent.filter(r=>r.dest==='map'))row(r.name,r.detail);
+ }
+ list.scrollTop=0;remember('key');
 }
 // Only the combat resolver's warning cells receive these telegraphs.
 const attackStyles={
@@ -314,7 +327,7 @@ function tileFX(ctx,g,project){
    const size=r*1.93,phase=time*2.7+i*2.4;
    ctx.save();ctx.translate(...pos);
    ctx.beginPath();ctx.rect(-r,-r,2*r,2*r);ctx.clip();
-   ctx.globalAlpha=kind==='fire'?1:.86+.08*Math.sin(phase);
+   ctx.globalAlpha=kind==='fire'?1:.95+.05*Math.sin(phase);
    ctx.drawImage(tileSprite(kind),-size/2,-size*43/72,size,size);
    for(let j=0;j<(g.settings.quality==='Low'?2:4);j++){
      const a=phase+j*1.57,u=(time*1.2+i*.17+j*.25)%1;
@@ -326,6 +339,15 @@ function tileFX(ctx,g,project){
      ctx.strokeStyle='#ff4824';ctx.lineWidth=2;ctx.beginPath();
      for(const k of [-1,1]){ctx.moveTo(...pt(-.27,.27*k));ctx.lineTo(...pt(.27,-.27*k))}ctx.stroke()
    }
+ }
+ for(const {x,y} of g.targeting?.options||[]){
+   const color=g.targeting.key==='warp'?'#ad65ff':'#43eb74';
+   const point=(u,v)=>project(x+u,.08,y+v,d.heights[y][x]);
+   ctx.save();ctx.beginPath();
+   for(const [a,b] of [[-.43,-.43],[.43,-.43],[.43,.43],[-.43,.43]])ctx.lineTo(...point(a,b));
+   ctx.closePath();ctx.fillStyle=color+'99';ctx.fill();
+   ctx.strokeStyle='#fff3dc';ctx.lineWidth=2;ctx.shadowBlur=8;ctx.shadowColor=color;ctx.stroke();
+   glint(ctx,...point(0,0),9+3*Math.sin(time*9),'#fff9c2');ctx.restore();
  }
  const danger=new Set();
  for(const [i,type] of d.tileEffects||[]){

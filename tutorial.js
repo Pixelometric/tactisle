@@ -20,8 +20,8 @@ const lessons=[
   ['freeze','One visit left','The crack is deeper. You are safe here now. Your next landing here breaks the tile. Waiting adds no visit.','Try it safely in practice.'],
   ['step','Step away','Look at the deep crack on your starting tile. Plan a route around tiles like this.','Step left again.',[1,5]],
   ['step','See the collapse','A red edge and glowing cracks mean your next step there breaks the tile. Let’s try it safely.','Step right for visit 3.',[2,5]],
-  ['reset','Third visit · collapse','That tile gave way. Next time, go around it. Now let’s start again with the guardian awake.','Open Map Legends, then continue.'],
-  ['focus','Meet Explorer','I’m PiP, your penguin guide. You control Explorer, the one in the orange scarf. Guide Explorer to the glowing portal. Scroll to zoom, drag to tilt or turn, and use V for a view from above.','Press Z or + to follow Explorer.','camera-focus'],
+  ['reset','Third visit · collapse','That tile gave way. Next time, go around it. Now let’s start again with the guardian awake.','Continue to camera practice.'],
+  ['focus','Meet Explorer','I’m PiP, your penguin guide. You control Explorer, the one in the orange scarf. Guide Explorer to the glowing portal. Scroll to zoom, drag to tilt or turn, and use V for a view from above.','Press Z or tap Follow to track Explorer.','camera-focus'],
   ['step','First steps','Move Explorer by tapping a nearby tile or using the pad, arrow keys or WASD. Each step gives one guardian a turn. The fox hunts straight paths. Turn a corner to escape.','Open the chest for an elixir and a Trap Kit.',[3,5]],
   ['wait','Draw it closer','See the fox moving in? Wait one turn and it will come within sword reach. Waiting can also help you slip past patrols.','Press Wait or Space.','dpad-wait'],
   ['strike','Stand your ground','Step toward an adjacent guardian to strike. You stay where you are. Watch its hearts after your first hit.','Strike the fox on the lit tile.',[4,5]],
@@ -30,19 +30,21 @@ const lessons=[
   ['disarm','Mind the spikes','Traps appear when you step beside them. This one costs a heart. Go around, or spend one Trap Kit and one turn to make it safe.','Use Disarm [T] beside the spikes.','disarm'],
   ['step','Cross safely','The grate is safe now. A second visit widens the cracks. A third kills you. Waiting never counts. More enemies arrive every 12 turns.','Step onto the disarmed grate.',[3,4]],
   ['step','A keepsake','See that jewel in the gold rings? In a run it gives you a Trail Compass and 200 points. Check achievements with P. Every fifth island cleared restores one heart.','Pick up the practice jewel.',[3,3]],
-  ['step','A little gold','The lid is open. Those jewels mean 350 points, straight into your score. Other finds go into your pack.','Collect the relic chest.',[4,3]],
+  ['step','A little gold','The lid is open. Those jewels mean 350 points, straight into your score. In a run, choose Keep before you leave the island.','Collect the relic chest.',[4,3]],
   ['path','Plan the crossing','Your compass finds a route around armed traps and current enemy positions. Guardians can still cut you off on their turn.','Use your Trail Compass [3].','scanner'],
   ['step','Follow the dots','You can drag to rotate the island or use Q and F. The pad turns with your view. Press Z to get closer.','Follow the path one step.',[5,3]],
-  ['step','Into the portal','Finish within the turn target for 150 bonus points. Bring the jewel too and you earn a shield against the next hit.','Enter the glowing portal.',[5,2]],
+  ['step','Into the portal','Each Explorer badge adds 50 points. Meet the target for three. Lose one for every two extra turns, starting with the first. Three badges and the jewel earn a shield.','Enter the glowing portal.',[5,2]],
   ['finish','Ready to explore','You did it in ten turns with a jewel. Out there, you can race to the portal or risk a detour for treasure. I’ll keep the map handy.','Practice complete.']
 ];
 
-function startPractice(g){
+function startPractice(g,quick=false){
   // Save run-specific references before creating fresh practice state, including any paused turn.
   const keys='encounters newFoes finds collapse seed daily ranked splits ghost bestGhost rng perks kills perfect harmed trapKills immune brace freeStep retraced usedSupply pending revived bracedAt mode climate portal startClock result pausedRun level dungeon biome steps floorStart par runStamps hp shieldHits score scoreMultiplier multiplierTurns poisonTurns blindTurns itemsCollected inventory packSelection elapsedTime visitedTiles turn enemyCursor openPackOnRest nextStep route routeOn magnification pitch focusHero particles floatingTexts playerX playerY renderPlayerX renderPlayerY fromPlayerX fromPlayerY targetPlayerX targetPlayerY moveProgress isSliding'.split(' ');
   const saved=Object.fromEntries(keys.map(k=>[k,g[k]]));
   const view=g.world3d,angle=view?.angle??Math.PI/6;
-  g.finds=null;g.collapse=null;g.practice={saved,angle,index:0};
+  const padWasClosed=g.liveUI&&rankEl('pad-wrap').classList.contains('folded');
+  if(padWasClosed)rankEl('pad-toggle').click();
+  g.finds=null;g.collapse=null;g.practice={saved,angle,index:0,quick,padWasClosed,viewsWereClosed:g.liveUI&&rankEl('camera-controls').hidden};
   g.floatingTexts=[];g.particles=[];g.routeOn=false;g.pausedRun=false;g.focusHero=false;g.pitch=.745;g.magnification=0;
   if(view)view.angle=view.targetAngle=Math.PI/6;
   g.mode="endless";g.startNewGame(1);
@@ -59,15 +61,18 @@ function syncPracticeControls(g){
   const focus=document.getElementById('camera-focus');
   document.getElementById('camera-top').setAttribute('aria-pressed',String(g.pitch===Math.PI/2));
   focus.setAttribute('aria-pressed',String(!!g.focusHero));
-  focus.textContent=g.focusHero?'−':'＋';
+  focus.textContent=g.focusHero?'Wide':'Follow';
 }
 
 function leavePractice(g,play=false){
   if(!g.practice)return;
-  const {saved,angle}=g.practice;
-  g.practice=null;
+  if(!play&&g.liveUI&&!g.loading)return transition(g,'Returning home',()=>leavePractice(g));
+  const {saved,angle,padWasClosed,viewsWereClosed}=g.practice;
+  if(padWasClosed&&!rankEl('pad-wrap').classList.contains('folded'))rankEl('pad-toggle').click();
+  if(viewsWereClosed&&!rankEl('camera-controls').hidden)rankEl('view-toggle').click();
+  g.practice=null;g.turn=null;g.nextStep=null;
   Object.assign(g,saved);
-  g.orbitDirection=0;
+  g.orbitDirection=0;g.openPackOnRest=false;g.nextStep=null;
   if(g.world3d)g.world3d.angle=g.world3d.targetAngle=angle;
   document.getElementById('lesson').hidden=true;
   document.getElementById('pause-home').textContent='Pause & return home';
@@ -79,11 +84,16 @@ function leavePractice(g,play=false){
   syncPracticeControls(g);
   g.updateHUD();
   g.updateInventoryUI();
-  if(play){if(g.pausedRun)g.startNewGame();else g.chooseMode('endless')}
+  if(play){if(g.pausedRun)transition(g,'Resuming your island',()=>g.startNewGame());else g.chooseMode('endless')}
 }
 
 function showLesson(g){
   const lesson=g.practice,i=lesson.index;
+  if(g.liveUI && lesson.displayed!==i){
+    if(lesson.displayed!=null)popIn(g,document.getElementById('coach-line'));
+    lesson.displayed=i;
+  }
+  if(lesson.quick)return quickLesson(g);
   const [action,title,line,task,target]=lessons[i];
   const el=id=>document.getElementById(id);
   el('coach-task').hidden=false;
@@ -97,24 +107,33 @@ function showLesson(g){
   el('coach-exit').textContent=done?'Home':'Skip';
   const pause=action==='freeze'||action==='reset';
   el('coach-play').hidden=!done&&!pause;
-  if(pause)el('coach-play').textContent=action==='freeze'?'Try it':'Continue';
+  if(action==='reset'&&lesson.chapterEnd===6)el('coach-task').textContent='Practice complete. Choose another lesson from Tutorial.';
+  if(pause)el('coach-play').textContent=action==='freeze'?'Try it':lesson.chapterEnd===6?'Home':'Continue';
   if(!pause)el('coach-play').textContent=lesson.saved.pausedRun?'Resume adventure':'Start endless';
   lesson.tile=Array.isArray(target)?target:null;
   if(typeof target==='string'){
     const control=['health','scanner'].includes(target)?document.querySelector('#inventory-quickbar [data-item="'+target+'"]'):el(target);
+    if(target==='camera-focus'&&g.liveUI&&el('camera-controls').hidden)el('view-toggle').click();
+    if(target==='dpad-wait'&&g.liveUI&&el('pad-wrap').classList.contains('folded'))el('pad-toggle').click();
     control?.classList.add('coach-focus');
   }
 }
 
 function practiceAction(g,action,x,y){
   if(!g.practice)return true;
+  if(g.practice.quick&&g.practice.index>=2){
+    if(g.practice.index===4){leavePractice(g,true);return false}
+    if(action==='step'&&x===g.practice.tile[0]&&y===g.practice.tile[1])return true;
+    rankEl('coach-task').textContent='Follow the lit tile · '+(g.practice.index===2?'Move up.':'Move up again.');return false;
+  }
   const [expected,,,task,target]=lessons[g.practice.index];
   if(expected===action&&(!Array.isArray(target)||target[0]===x&&target[1]===y))return true;
-  document.getElementById('coach-task').textContent=expected==='focus'?'Press Z or + to follow Explorer.':'Try this first. '+task;
+  document.getElementById('coach-task').textContent=expected==='focus'?'Press Z or tap Follow to track Explorer.':'Try this first. '+task;
   return false;
 }
 
 function lessonDone(g,action){
+  if(g.practice?.quick&&action==='step'&&g.practice.index>=2){g.practice.index++;showLesson(g);return}
   if(!g.practice||lessons[g.practice.index][0]!==action)return;
   g.practice.index++;
   showLesson(g);
@@ -122,15 +141,20 @@ function lessonDone(g,action){
 
 function installGuide(g){
   const el=id=>document.getElementById(id);
-  el('practice').onclick=()=>startPractice(g);
+  el('practice').onclick=()=>el('chapters').showModal();
   el('coach-exit').onclick=()=>g.practice?leavePractice(g):closeStory(g);
   el('coach-play').onclick=()=>{
     if(!g.practice)return g.story?.();
+    if(g.practice.quick){
+      if(g.practice.index===4)return leavePractice(g,true);
+      g.practice.index++;showLesson(g);return;
+    }
     const action=lessons[g.practice.index][0];
     if(action==='freeze')return lessonDone(g,action);
     if(action==='reset'){
+      if(g.practice.chapterEnd===6){leavePractice(g);return}
       g.collapse=null;g.startNewGame(1);lessonDone(g,action);
-      tileKey(g);return;
+      return;
     }
     leavePractice(g,true);
   };
@@ -167,6 +191,7 @@ function installGuide(g){
   }
   function show(copy,x,y,bottom=y){
     if(!copy)return hide();
+    tip.classList.toggle('rating-tip',copy.startsWith('★★★'));
     tip.textContent=copy;tip.hidden=false;
     const w=tip.offsetWidth,h=tip.offsetHeight;
     tip.style.left=Math.max(6,Math.min(innerWidth-w-6,x-w/2))+'px';
@@ -182,6 +207,14 @@ function installGuide(g){
   }
   document.addEventListener('pointerover',e=>{if(e.pointerType!=='touch')inspect(e)});
   document.addEventListener('focusin',inspect);
+  document.addEventListener('click',e=>{
+    const node=e.target.closest?.('#effects button,#hud-hp-text,#journey,#run-stats span');
+    if(!node)return;
+    hide();last=node;
+    const r=node.getBoundingClientRect();
+    show(node.dataset.hint,r.left+r.width/2,r.top,r.bottom);
+    timer=setTimeout(hide,4500);
+  });
   for(const name of ['focusout','pointerdown','keydown'])document.addEventListener(name,hide,true);
   document.addEventListener('pointerout',e=>{if(last&&!last.contains(e.relatedTarget))hide()});
   const canvas=g.canvas;
@@ -215,10 +248,10 @@ function installGuide(g){
 function tileHint(g,cell){
   const d=g.dungeon,at=t=>t&&t.x===cell.x&&t.y===cell.y;
   const enemy=d.enemies.find(t=>!t.dead&&at(t));
-  if(enemy?.boss)return enemy.data.name+' · '+enemy.hp/20+' hearts. '+habitats[g.biome.climate][5]+' Strike toward cracks or spikes.';
+  if(enemy?.boss)return enemy.data.name+' · '+enemy.hp/20+' hearts. '+habitats[g.biome.climate][5]+' Two hits per heart, or push onto cracks or spikes.';
   if(enemy)return enemy.data.name+' · '+(styles[school(enemy)]||'Pursuit')+' · '+enemy.hp/20+' hearts. Hits for '+(enemy.data.damage===20?'1':'½')+' heart. Move into it to strike.';
   if(at(d.portalPos)&&bossAlive(d))return 'Locked portal · Defeat the boss first.';
-  if(at(d.portalPos))return 'Portal · Finish within '+g.par+' turns for 150 bonus points.';
+  if(at(d.portalPos))return 'Portal · Finish within '+g.par+' turns for three Explorer badges (+150). Each badge is worth 50.';
   if(!d.stamp?.taken&&at(d.stamp))return 'Jewel · Trail Compass and 200 points. Every fifth island cleared restores one heart.';
   const trap=d.traps.find(at);
   if(d.visits?.[cell.y*d.width+cell.x]>=2)return 'Unstable ground · Enter again and you die.';
@@ -262,7 +295,7 @@ function openStory(g,cell){
   const tips=[
     extra?'Look for gold sparks over the '+extra.data.name+'. There’s a '+ITEMS[extra.data.extra].name+' inside along with the gold.':'A chest opens as you approach. Step on its tile to take the contents.',
     foe?'The '+foe.data.name+' can spot you within '+foe.data.detectionRadius+' steps. One hit costs '+(foe.data.damage===20?'a heart.':'half a heart.'):'The coast is clear until the next reinforcements.',
-    steps>0?'You have '+steps+' turns to make the time bonus. '+(d.stamp.taken?'You already have the jewel. A quick finish earns a shield too.':'The jewel is worth 200 points even if you take the long way.'):'You can still finish. Reinforcements arrive sooner on deep islands.'
+    steps>0?'You have '+steps+' turns to earn all three badges. '+(d.stamp.taken?'You already have the jewel. A quick finish earns a shield too.':'The jewel is worth 200 points even if you take the long way.'):'You can still finish. Reinforcements arrive sooner on deep islands.'
   ];
   const local={
     'Juniper camp':'Two striped chairs, two little beds and enough room for a stowaway owl. I could get used to this.',
@@ -285,7 +318,7 @@ function openStory(g,cell){
     el('coach-task').hidden=true;
     el('coach-exit').textContent='Close';
     el('coach-play').hidden=false;
-    el('coach-play').textContent=i===pages.length?'Back to the trail':i===1?'Any advice?':'Tell me more';
+    el('coach-play').textContent=i===pages.length?'Back to exploration':i===1?'Any advice?':'Tell me more';
   };
   g.story();
   return true;

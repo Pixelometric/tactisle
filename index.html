@@ -4,8 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="Outsmart island guardians in a turn-based strategy game where your third visit to any tile ends your run.">
-  <meta property="og:title" content="Tactisle · Tactical Island Adventure">
-  <meta property="og:type" content="website">
   <meta property="og:description" content="Outsmart island guardians in a turn-based strategy game where your third visit to any tile ends your run.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307313b'/%3E%3Cpath fill='%23ffd35a' d='M5 6h22v5h-8v16h-6V11H5z'/%3E%3C/svg%3E">
   <meta name="theme-color" content="#0b0f19">
@@ -457,7 +455,7 @@
       padding: 16px;
       z-index: 100;
       backdrop-filter: blur(12px);
-      animation: fadeIn 0.2s ease-out;
+      animation: fadeIn 0.38s ease-out;
     }
 
     @keyframes fadeIn {
@@ -489,12 +487,6 @@
       font-size: 44px;
       line-height: 1;
       margin-bottom: 6px;
-      animation: floatDead 2s ease-in-out infinite alternate;
-    }
-
-    @keyframes floatDead {
-      from { transform: translateY(0); }
-      to { transform: translateY(-5px); }
     }
 
     .game-over-header {
@@ -681,13 +673,16 @@
 </head>
 <body>
   <div id="dawn" role="status">
+    <div class="sea-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="tide-compass"><i></i><i></i><i></i>
     <svg viewBox="0 0 148 148" aria-hidden="true">
       <circle cx="74" cy="74" r="61" stroke="#e7bd76" fill="#103e43"/>
       <circle cx="74" cy="74" r="54" stroke="#ffdb8c" stroke-width="5" stroke-dasharray="1 6.069" fill="none"/>
       <path d="M74 0l6 12-6 10-6-10zM74 126l6 10-6 12-6-12zM0 74l12-6 10 6-10 6zM126 74l10-6 12 6-12 6z" fill="#ffce7d"/>
       <g><path fill="#fff1b7" d="M74 25l13 49H61z"/><path fill="#65c7af" d="M74 123L61 74h26z"/><circle cx="74" cy="74" r="9" fill="#f5b758" stroke="#fff3c6" stroke-width="3"/></g>
-    </svg>
+    </svg></div>
     <strong>Tact<span>isle</span></strong><small>Every tile remembers</small>
+    <div class="dawn-track" role="progressbar" aria-label="Loading Tactisle"><i></i></div>
     <div class="studio"><img src="studio.png" alt="">Pixelometric Games</div>
   </div>
 <div id="browser-page-layout">
@@ -697,18 +692,19 @@
       <div class="hud-top-row">
         <div class="hud-title-col">
           <span class="hud-biome-label" id="hud-biome-name">1. PLAINS</span>
-          <h2 class="hud-floor-title" id="hud-floor-num">Level 01</h2><small id="journey"></small><button id="field-rule" hidden></button>
+          <h2 class="hud-floor-title" id="hud-floor-num">Level 01</h2><small id="journey"></small>
         </div>
 
         <div class="hud-actions-group">
+          <button id="view-toggle" class="icon-btn" aria-label="Camera views" aria-controls="camera-controls" aria-expanded="false" data-hint="Camera views · Follow, look overhead or rotate"></button>
           <div class="timer-badge">
             <span class="timer-icon" aria-hidden="true">◷</span>
             <span class="timer-value" id="hud-timer">00:00</span>
           </div>
-          <div class="score-badge">
+          <button class="score-badge" id="points-open" aria-label="How scoring works">
             <span class="score-star">★</span>
             <span class="score-value" id="hud-score">0</span>
-          </div>
+          </button>
           <button id="travel" class="icon-btn" title="Achievements [P]" aria-label="Open achievements"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12H21M5 6Q12 10 19 6M5 18Q12 14 19 18"/></svg></button>
           <button id="btn-inventory-header" class="icon-btn" aria-label="Inventory Bag" title="Open Bag [I]">
             <svg viewBox="0 0 24 24"><path d="M9 6V3H15V6M4 12Q4 6 10 6H14Q20 6 20 12V21H4Z M8 21V14H16V21 M9 10H15"/></svg>
@@ -731,10 +727,10 @@
 
           <canvas id="gameCanvas"></canvas>
           <output id="fps-meter" hidden style="position:absolute;left:16px;top:110px;background:#102632dc;color:#edffe4;border-radius:8px;padding:6px 10px;font:12px monospace;pointer-events:none"></output>
-          <div id="camera-controls" class="camera-controls" role="group" aria-label="Camera rotation">
-            <button id="camera-focus" aria-label="Follow Explorer" aria-pressed="false" title="Follow Explorer [Z]">＋</button>
-            <button id="camera-top" aria-label="Top-down view" aria-pressed="false" title="Top-down view [V]">▦</button>
-            <button id="camera-more" aria-label="Rotation controls" aria-expanded="false">⋯</button>
+          <div hidden id="camera-controls" class="camera-controls" role="group" aria-label="Camera rotation">
+            <button id="camera-focus" aria-label="Follow Explorer" aria-pressed="false" title="Follow Explorer [Z]">Follow</button>
+            <button id="camera-top" aria-label="Top-down view" aria-pressed="false" title="Top-down view [V]">Top</button>
+            <button id="camera-more" aria-label="Rotation controls" aria-expanded="false">Rotate</button>
             <button id="camera-left" aria-label="Rotate camera left" title="Hold to rotate left [Q]">↶</button>
             <button id="camera-reset" aria-label="Reset camera" title="Reset camera [0]">⌂</button>
             <button id="camera-right" aria-label="Rotate camera right" title="Hold to rotate right [F]">↷</button>
@@ -752,7 +748,7 @@
       <div id="inventory-quickbar"></div>
 
       <div class="controls-main-row">
-        <div class="dpad-grid">
+        <div id="pad-wrap" class="folded"><button id="pad-toggle" class="icon-btn" aria-label="Movement controls" data-hint="Movement controls · Walk or wait" aria-controls="movement-pad" aria-expanded="false"></button><div class="dpad-grid" id="movement-pad">
           <div class="dpad-spacer"></div>
           <button class="tactile-btn" id="dpad-up" aria-label="Up">↑</button>
           <div class="dpad-spacer"></div>
@@ -764,16 +760,14 @@
           <div class="dpad-spacer"></div>
         </div>
 
-        <div class="side-actions-col"><button class="side-action-btn" id="disarm" hidden></button>
-          <button class="side-action-btn slate" id="btn-menu-action">
-            <span>Menu</span>
-          </button>
+        </div><div class="side-actions-col"><button class="side-action-btn" id="disarm" hidden></button>
+          <button class="icon-btn" id="btn-menu-action" aria-label="Menu" aria-controls="overlay-guide" aria-keyshortcuts="M"></button>
         </div>
       </div>
 
     </footer>
 
-    <div id="crossing" role="status"><small></small><strong></strong><span></span></div>
+    <div id="crossing" role="status"><small></small><strong></strong><span></span><div id="island-award"></div></div>
     <aside id="lesson" hidden>
       <svg viewBox="0 0 80 80" aria-hidden="true">
         <defs><radialGradient id="pip-sky" cx=".35" cy=".24" r=".83"><stop stop-color="#fff1a0"/><stop offset="1" stop-color="#e98028"/></radialGradient>
@@ -787,7 +781,7 @@
         <g fill="#ed9570"><ellipse cx="25" cy="52" rx="4" ry="2"/><ellipse cx="55" cy="52" rx="4" ry="2"/></g>
         <path d="M34 48L40 44L46 48L40 55Z" fill="#fc8b20"/><path d="M16 57Q40 70 64 57L60 67Q39 76 20 66Z" fill="#dc4f39"/>
       </svg>
-      <div class="lesson-actions"><button id="coach-exit">Exit</button><button class="key-open patch-btn" aria-label="Map Legends">Map</button></div>
+      <div class="lesson-actions"><button id="coach-exit">Exit</button><button class="key-open patch-btn" aria-label="Map Legends">Map Legends</button></div>
       <div aria-live="polite"><small id="coach-name"></small><strong id="coach-title"></strong>
       <p id="coach-line"></p><b id="coach-task"></b></div>
       <button id="coach-play" hidden>Start endless</button>
@@ -795,9 +789,9 @@
     <div id="hint" role="tooltip" hidden></div>
     <div id="overlay-title" class="overlay">
       <button id="home-settings" aria-label="Settings">⚙</button>
-      <div class="community"><a target="_blank" rel="noopener noreferrer" href="https://discord.gg/XQG5scc4TM">Join our Discord</a><button class="film-open">▶ PiP’s minute</button></div>
+      <div class="community"><button id="outfits"></button><a target="_blank" rel="noopener noreferrer" href="https://discord.gg/XQG5scc4TM">Join our Discord</a></div>
       <nav class="social" aria-label="Pixelometric Games">
-      <a target="_blank" rel="noopener noreferrer" title="Discord · #feedback / #suggestions" aria-label="Discord feedback and suggestions" href="https://discord.gg/XQG5scc4TM"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5 5L9 4L10 6H14L15 4L19 5Q23 10 23 17L18 20L16 17Q12 19 8 17L6 20L1 17Q1 10 5 5M6 12a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0M14 12a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0"/></svg></a>
+      <a target="_blank" rel="noopener noreferrer" title="Discord" aria-label="Join our Discord" href="https://discord.gg/XQG5scc4TM"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5 5L9 4L10 6H14L15 4L19 5Q23 10 23 17L18 20L16 17Q12 19 8 17L6 20L1 17Q1 10 5 5M6 12a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0M14 12a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0"/></svg></a>
       <a target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube" href="https://www.youtube.com/@PixelometricGames"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 6Q2 4 6 4H18Q22 4 22 8V16Q22 20 18 20H6Q2 20 2 16ZM10 8V16L17 12Z"/></svg></a>
       <a target="_blank" rel="noopener noreferrer" title="Facebook" aria-label="Facebook" href="https://www.facebook.com/pixelometricgames"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M14 22V13H17L18 9H14V7Q14 5 16 5H18V2H14Q10 2 10 7V9H7V13H10V22Z"/></svg></a>
       <a target="_blank" rel="noopener noreferrer" title="itch.io" aria-label="itch.io" href="https://pixelometric.itch.io/tactisle"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M4 3H20L23 8Q21 12 18 9Q15 12 12 9Q9 12 6 9Q3 12 1 8ZM3 11V21H21V11H3ZM6 19L7 14Q8 12 10 14H14Q16 12 17 14L18 19L15 17H9Z"/></svg></a>
@@ -817,10 +811,11 @@
           <button id="btn-how-to-play">Guide</button>
         </nav>
       </section>
-      <div class="bests"><span id="home-level"></span><span id="home-stars"></span></div>
     </div>
     <dialog id="fieldbook"><h2>Map Legends</h2><section></section><button>Back</button></dialog>
-    <dialog id="film"><video src="pip.mp4" preload="none" playsinline controls aria-label="PiP’s one-minute tutorial"></video><button>Close</button></dialog>
+    <dialog id="chapters"><h2>Learn with PiP</h2><button data-chapter="0">Full tutorial</button><button class="film-open">▶ PiP’s minute</button><h3>Practise a skill</h3><button data-chapter="1">Cracks &amp; collapse</button><button data-chapter="6">Camera & movement</button><button data-chapter="8">Fighting the fox</button><button data-chapter="11">Healing & traps</button><button data-chapter="14">Jewel & portal</button><button id="chapters-close">Back</button></dialog>
+    <dialog id="wardrobe"><h2>Explorer’s outfit</h2><section></section><button id="wardrobe-close">Done</button></dialog>
+    <dialog id="film"><video src="pip.mp4" preload="none" playsinline controls aria-label="PiP’s one-minute tutorial"></video><button id="film-close">Close</button><button hidden id="film-retry">Retry playback</button></dialog>
     <dialog id="discovery" aria-labelledby="discovery-title">
       <h2 id="discovery-title"></h2><section></section>
       <button id="brief">Tutorial</button><button id="continue">Continue</button>
@@ -833,7 +828,7 @@
       <div id="biomes"></div>
     </dialog>
     <dialog class="modal-card" id="settings"><h2>Settings</h2><section id="options"></section>
-    <p>Movement speed is fixed during Sprint. Unlock colors by earning achievements.</p>
+    
     <button id="settings-close" class="modal-btn">Done</button></dialog>
     <dialog id="reward" class="modal-card"><h2></h2><section></section></dialog>
     <dialog id="passport">
@@ -845,11 +840,12 @@
     <!-- HOW TO PLAY OVERLAY -->
     <div id="overlay-guide" class="overlay hidden">
       <div class="modal-card">
-        <h2>Field guide</h2>
+        <h2 id="guide-heading">Field guide</h2><button id="guide-expand" class="patch-btn">Field guide</button>
+        <div id="guide-top">
         <nav id="guide-tabs" aria-label="Guide topics"></nav>
+        <button id="menu-legends" class="patch-btn">Map Legends</button>
+        </div>
         <section id="guide-scenes" aria-live="polite"></section>
-        <a class="patch-btn" target="_blank" rel="noopener noreferrer" href="https://discord.gg/XQG5scc4TM">Discord · #feedback / #suggestions</a>
-        <button class="key-open patch-btn">Map Legends</button> <button class="film-open patch-btn">▶ PiP’s minute</button>
         <button id="game-settings" class="modal-btn modal-btn-secondary">Settings</button>
         <button id="btn-close-guide" class="modal-btn modal-btn-primary" style="margin-top: 16px;">BACK</button>
         <button id="restart-run" class="modal-btn modal-btn-secondary">End run &amp; go home</button>
@@ -860,7 +856,7 @@
     <dialog id="overlay-inventory" aria-labelledby="pack-title">
       <header><div><h2 id="pack-title">Field pack</h2><span id="pack-count"></span></div>
       <button id="btn-close-inventory" aria-label="Close pack">×</button></header>
-      <div id="modal-inventory-list"></div>
+      <button id="offers" hidden></button><div id="modal-inventory-list"></div>
       <div id="pack-inspect" aria-live="polite"></div>
       <p id="traits"></p><button id="ghost-step" hidden>Ghost step</button>
       <button id="pack-use"></button>
@@ -936,51 +932,53 @@
           </div>
         </div>
 
-        <p id="split-report"></p>
+        <div id="final-award" hidden></div><p id="split-report"></p>
         <div id="highscore-input-container" style="display:none; margin-bottom: 12px;">
           <p style="font-size: 12px; color: #fbbf24; font-weight: 800; margin-bottom: 4px;">Nickname · Post only if you want a public result</p>
-          <input type="text" id="player-name-input" class="name-input" maxlength="14" placeholder="Explorer" aria-label="Leaderboard name">
+          <input type="text" id="player-name-input" class="name-input" maxlength="16" placeholder="Explorer" aria-label="Leaderboard name">
         </div>
-        <div id="publish-run" hidden><button class="patch-btn">Post global score</button><small role="status"></small></div>
+        <div id="publish-run" hidden><button class="patch-btn">Save nickname</button><small role="status"></small></div>
 
         <div class="modal-btn-group">
-          <button id="btn-restart" class="modal-btn btn-restart-action">MAIN MENU</button>
+          <button id="btn-restart" class="modal-btn btn-restart-action">RESTART</button>
           <button id="btn-over-leaderboard" class="modal-btn modal-btn-secondary">RANKINGS</button>
-          <button hidden id="return-home" class="modal-btn modal-btn-secondary">HOME</button>
+          <button id="return-home" class="modal-btn modal-btn-secondary">Main Menu</button>
         </div>
-        <p style="font-size: 11px; color: #64748b; margin-top: 10px; font-weight: 600;">Enter or Space returns to the menu</p>
+        <p style="font-size: 11px; color: #64748b; margin-top: 10px; font-weight: 600;">Enter or Space restarts this mode</p>
       </div>
     </div>
   </div>
 </div>
 
-<script src="three.min.js"></script>
-<script src="portraits.js"></script>
-<script src="islandGuide.js"></script>
-<script src="fieldbook.js"></script>
-<script src="arena.js"></script>
-<script src="global.js"></script>
-<script src="discoveries.js"></script>
-<script src="preferences.js"></script>
-<script src="voyage.js"></script>
-<script src="rewards.js"></script>
-<script src="tactics.js"></script>
-<script src="islands.js"></script>
-<script src="layouts.js"></script>
-<script src="campaign.js"></script>
-<script src="gear.js"></script>
-<script src="expedition.js"></script>
-<script src="world3d.js"></script>
-<script src="atmosphere.js"></script>
-<script src="tutorial.js"></script>
-<script src="miniatures.js"></script>
-<script src="gardens.js"></script>
-<script src="figures.js"></script>
-<script src="diorama.js"></script>
-<script src="catalog.js"></script>
-<script src="audio.js"></script>
-<script src="generator.js"></script>
-<script src="engine.js"></script>
+<script src="three.min.js" defer></script>
+<script src="portraits.js" defer></script>
+<script src="islandGuide.js" defer></script>
+<script src="fieldbook.js" defer></script>
+<script src="arena.js" defer></script>
+<script src="global.js" defer></script>
+<script src="discoveries.js" defer></script>
+<script src="preferences.js" defer></script>
+<script src="voyage.js" defer></script>
+<script src="rewards.js" defer></script>
+<script src="tactics.js" defer></script>
+<script src="islands.js" defer></script>
+<script src="layouts.js" defer></script>
+<script src="campaign.js" defer></script>
+<script src="gear.js" defer></script>
+<script src="expedition.js" defer></script>
+<script src="world3d.js" defer></script>
+<script src="atmosphere.js" defer></script>
+<script src="tutorial.js" defer></script>
+<script src="miniatures.js" defer></script>
+<script src="gardens.js" defer></script>
+<script src="figures.js" defer></script>
+<script src="diorama.js" defer></script>
+<script src="catalog.js" defer></script>
+<script src="audio.js" defer></script>
+<script src="generator.js" defer></script>
+<script src="playtest.js" defer></script>
+<script src="trail.js" defer></script>
+<script src="engine.js" defer></script>
 <script>
 // Start Game Engine with resilient multi-lifecycle bootstrap
 function bootGameEngine() {
@@ -990,15 +988,23 @@ function bootGameEngine() {
     // Let the island render behind the compass before revealing the menu.
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       const splash=document.getElementById('dawn');
-      setTimeout(()=>{
+      const reduced=window.gameEngine.settings.reduce||matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // Start at the first painted island, independent of CSS motion preferences and boot time.
+      const track=splash.querySelector('.dawn-track'),fill=track.firstElementChild;
+      const start=performance.now(),duration=4000;
+      if(!reduced)window.gameEngine.introUntil=start+duration;
+      function advance(now){
+        const progress=Math.min(1,Math.max(0,(now-start)/duration));
+        fill.style.transform='scaleX('+progress+')';
+        const percent=String(Math.floor(progress*100));
+        if(track.getAttribute('aria-valuenow')!==percent)track.setAttribute('aria-valuenow',percent);
+        if(progress<1)return requestAnimationFrame(advance);
         installPatch(window.gameEngine);welcome(window.gameEngine);
         splash.classList.add('ready');
-        const track=document.createElement('script');
-        track.onload=()=>document.dispatchEvent(new Event('track-ready'));
-        track.src="soundtrack.js";
-        document.head.append(track);
-        setTimeout(()=>splash.remove(),520);
-      },Math.max(0,850-performance.now()));
+
+        setTimeout(()=>splash.remove(),700);
+      }
+      requestAnimationFrame(advance);
     }));
   } catch (err) {
     console.error('Failed to initialize RogueEngine:', err);
@@ -1013,6 +1019,10 @@ if (document.readyState === 'loading') {
   bootGameEngine();
 }
 </script>
+<div id="loading-island" hidden role="status"></div>
+<aside id="loot" hidden aria-live="polite"></aside><button id="target-cancel" hidden></button>
+<button id="notice" hidden aria-live="polite"></button>
+<dialog id="points"><h2>Island score</h2><section></section><button class="patch-btn" onclick="this.parentNode.close()">Back</button></dialog>
 </body>
 </html>
 

@@ -58,7 +58,7 @@ class RogueEngine {
       scanner: 0,
       multiplier: 0,
       antidote: 0,
-      warp: 0,
+      repair: 0, warp: 0,
       bomb: 0
     };
 
@@ -146,26 +146,29 @@ class RogueEngine {
     const find=id=>this.book.querySelector('#'+id);
     const list=achievementList(this);
     let page=0;
-    const last=Math.ceil(list.length/4)-1;
+    const perPage=10;
+    const last=Math.ceil(list.length/perPage);
     const flip=delta=>{
       page=Math.min(last,Math.max(0,page+delta));
       find('back-page').disabled=!page;
       find('forward-page').disabled=page===last;
-      find('folio').textContent=['I · Exploration','II · Fieldcraft','III · Legacy','IV · Supplies','V · Mastery','VI · Endurance','VII · Skill'][page]+'  ·  '+(page+1)+'/'+(last+1);
+      find('folio').textContent='Passport · '+(page+1)+' / '+(last+1);
       find('book-count').textContent=list.filter(a=>a.done).length+' / '+list.length+' unlocked';
-      find('book-list').innerHTML=list.slice(page*4,page*4+4).map(a=>
-        '<article class="'+(a.done?'earned':'pending')+'"><i aria-hidden="true">'+(gearArt[a.icon]?gearIcon(a.icon):glyphs[a.icon]?enamel(a.icon):a.icon)+'</i><strong>'+a.name+
+      const offset=(page-1)*perPage;
+      const sheet=find('book-list');
+      if(!page)showPlayerStats(this,sheet);
+      else sheet.innerHTML=list.slice(offset,page*perPage).map((a,j)=>
+        '<article style="--rot:'+((page*5+j*7)%13-6)+'deg;--ink:hsl('+((offset+j)*137%360)+' 61% 29%)" class="'+(a.done?'earned':'pending')+'"><i data-seal="ISLE · '+String(offset+j+1).padStart(2,'0')+'" aria-hidden="true">'+(gearArt[a.icon]?gearIcon(a.icon):glyphs[a.icon]?enamel(a.icon):a.icon)+'</i><strong>'+a.name+
         '</strong><small>'+a.goal+'</small><progress aria-label="'+a.name+'" value="'+a.value+'" max="'+a.total+'"></progress><b>'+
         (a.done?'Unlocked':a.value+' / '+a.total)+'</b></article>').join('');
-      const sheet=find('book-list');
       sheet.scrollTop=0;
       if(delta)audioCue(this,290,.075);
       if(delta&&!this.settings.reduce&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-        sheet.animate?.([{opacity:.45,transform:'perspective(800px) translateX('+delta*10+'px) rotateY('+delta*6+'deg)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'});
+        sheet.animate?.([{opacity:.45,transform:'perspective(800px) translateX('+delta*10+'px) rotateY('+delta*6+'deg)'},{opacity:1,transform:'none'}],{duration:420,easing:'ease-out'});
     };
     find('back-page').onclick=()=>flip(-1);
     find('forward-page').onclick=()=>flip(1);
-    this.book.onkeydown=e=>{if(e.key==='ArrowLeft')flip(-1);if(e.key==='ArrowRight')flip(1)};
+    this.book.onkeydown=e=>{if(e.target?.tagName==="INPUT")return;if(e.key==='ArrowLeft')flip(-1);if(e.key==='ArrowRight')flip(1)};
     flip(0);
     audioCue(this,430);const plates=['forest','cave','desert','endless','magma','pip','cup','bag'];
     find('sketches').innerHTML=plates.map((k,i)=>i<(this.feats.sketches||0)?enamel(k):'<span>◇</span>').join('');
@@ -174,19 +177,33 @@ class RogueEngine {
 
   showToast(message, color = '#38bdf8') {
     if(this.practice)return;
-    this.toast.innerText = message;
-    this.toast.style.borderColor = color;
+    if(this.liveUI&&this.state==='IN_GAME'){
+      audioCue(this, /heart|crack|poison|curse|rim|break/i.test(message)?205:580,.13);
+      this.warningMotion?.cancel();
+    }
+    this.toast.textContent=message;
+    if(this.liveUI)notifyGlow(this.toast,/crack|poison|curse|rim|break|red tiles|thief|damage|collaps|trap first/i.test(message)?'danger':/heal|cured|mended|armor/i.test(message)?'heal':/gold|points|jewel|kept|found|defeated/i.test(message)?'loot':'info');
     this.toast.classList.add('show');
+    if(this.liveUI&&!this.settings.reduce&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const shine=document.createElement('i');
+      shine.setAttribute('aria-hidden','true');this.toast.append(shine);
+      this.warningMotion=this.toast.animate([
+        {translate:'0 -16px',opacity:0,offset:0,easing:'cubic-bezier(.2,.63,.32,1)'},
+        {translate:'0 2px',opacity:1,offset:.16,easing:'ease-in-out'},
+        {translate:'0 0',opacity:1,offset:.26},
+        {translate:'0 0',opacity:1,offset:.84,easing:'ease-in'},
+        {translate:'0 -10px',opacity:0,offset:1}
+      ],{duration:2400,easing:'linear',composite:'replace'});
+    }
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => this.toast.classList.remove('show'), 2400);
   }
 
   chooseMode(mode,climate=null,ranked=false){
-    if(offerBriefing(this,mode,()=>this.launch(mode,climate,ranked)))return;
-    this.launch(mode,climate,ranked);
+    transition(this,'Preparing your island',()=>this.launch(mode,climate,ranked));
   }
   launch(mode,climate=null,ranked=false){
-    if(this.pausedRun)return confirmRun('Replace your paused run?',()=>{
+    if(this.pausedRun)return confirmRun(this,'Replace your paused run?',()=>{
       this.pausedRun=false;this.launch(mode,climate,ranked);
     });
     this.pausedRun=false;
@@ -195,17 +212,18 @@ class RogueEngine {
     this.mode=mode;
     this.climate=climate;
     this.startNewGame(1);
-    if(globalThis.location&&!seen('key'))tileKey(this);
+    if(globalThis.location)notice(this,mode==='sprint'?'Biome Sprint':'Endless',mode==='sprint'?'Ten islands. The clock keeps running.':'Reach the turquoise portal. Three visits break a tile.',enamel('compass'),'map');
   }
 
   startNewGame(stage) {
+    clearNotes(this);if(stage&&!this.practice)this.recent=[];
     if(this.pausedRun){
-      if(stage)return confirmRun('Start a new run?',()=>{this.pausedRun=false;this.startNewGame(stage)});
+      if(stage)return confirmRun(this,'Start a new run?',()=>{this.pausedRun=false;this.startNewGame(stage)});
       this.pausedRun=false;
       document.getElementById('resume').hidden=true;
       if(!stage){
         this.overlayTitle.classList.add('hidden');
-        this.state='IN_GAME';applyPreferences(this);mixAudio(this);rewards(this);
+        this.state='IN_GAME';applyPreferences(this);mixAudio(this);this.updateHUD();rewards(this);
         return;
       }
     }
@@ -238,7 +256,7 @@ class RogueEngine {
       scanner: 0,
       multiplier: 0,
       antidote: 0,
-      warp: 0,
+      repair: 0, warp: 0,
       bomb: 0
     };
 
@@ -251,6 +269,7 @@ class RogueEngine {
     this.state = 'IN_GAME';
     applyPreferences(this);
     this.loadFloor(this.level);
+    if(this.liveUI&&!this.practice)this.arrival(0,0,0);
     checkpoint(this);
     this.updateInventoryUI();
     this.sound.play('portal');
@@ -259,8 +278,9 @@ class RogueEngine {
   updateInventoryUI(){ drawPack(this); }
 
   useItem(itemId) {
-    if(this.collapse||document.getElementById('discovery').open||document.getElementById('reward').open)return;
+    if(this.loading||this.collapse||document.getElementById('discovery').open||document.getElementById('reward').open)return;
     if (this.turn || this.state !== 'IN_GAME'||this.overlayInventory.open) return;
+    if(this.targeting)cancelLanding(this);
     if(itemId==='kit')return this.disarm();
     if(this.practice&&!practiceAction(this,itemId==='health'?'heal':itemId==='scanner'?'path':itemId))return;
     const def = ITEMS[itemId];
@@ -274,6 +294,7 @@ class RogueEngine {
 
     const reason=unavailable(this,itemId);
     if(reason)return this.showToast(reason,'#ffbe65');
+    if(itemId==='repair')return repairChoices(this);
     if(itemId==='warp')return warpChoices(this);
     this.usedSupply=true;this.inventory[itemId]--;
     this.progress('supplies',itemId==='health'&&'elixirs',itemId==='shield'&&'shields');
@@ -452,7 +473,12 @@ class RogueEngine {
   }
 
   handleMove(dx, dy) {
-    if(document.getElementById('reward').open)return;
+    if(this.targeting)cancelLanding(this);
+    if(this.loading)return;
+    if(this.liveUI){
+      for(const id of ['points','fieldbook','overlay-inventory','reward'])if(rankEl(id).open)rankEl(id).close();
+      
+    }
     if(this.state!=='IN_GAME'||this.openPackOnRest||this.book.open||this.overlayInventory.open||!this.overlayGuide.classList.contains('hidden'))return;
     if(this.collapse||document.getElementById('discovery').open||document.getElementById('fieldbook').open)return;
     if(this.turn){
@@ -584,11 +610,13 @@ class RogueEngine {
     // Apply exploration gain or backtracking penalty
     if (isActualMove) {
       if (isRetread) {
-        this.score = Math.max(0, this.score - 1);
-        this.addFloatingText(this.playerX, this.playerY, '-1 Retread', '#f87171');
+        const lost=Math.min(this.score,1);this.score-=lost;
+        this.addFloatingText(this.playerX, this.playerY, lost?'−1 Retread':'Retread', '#f87171');
       } else {
-        const moveGain = Math.round(2 * this.scoreMultiplier);
-        this.score += moveGain;
+        const evaded=this.dungeon.enemies.some(e=>!e.dead&&e.warning?.includes(this.stepY*this.dungeon.width+this.stepX)&&!e.warning.includes(ny*this.dungeon.width+nx));
+        const closer=distance({x:nx,y:ny},this.dungeon.portalPos)<distance({x:this.stepX,y:this.stepY},this.dungeon.portalPos);
+        const moveGain = (5+(closer?2:0)+(evaded?5:0))*this.scoreMultiplier;
+        this.score += moveGain;this.addFloatingText(nx,ny,'+'+moveGain,'#ffdf64');
       }
     }
 
@@ -601,6 +629,7 @@ class RogueEngine {
     if(this.brace&&this.bracedAt!==this.steps)this.brace=false;
     this.updateHUD();
     if (this.hp <= 0) return this.triggerGameOver('Fell in ' + this.biome.name);
+    this.hudScore.innerText=this.score.toLocaleString();
     if(this.practice)this.practice.pending=lessons[this.practice.index][0];
     this.turn = { phase: 'player', remaining: delay };
   }
@@ -651,12 +680,12 @@ class RogueEngine {
     if(!this.practice&&(this.steps-this.floorStart)%Math.max(7,12-Math.floor(this.level/20))===0)this.reinforce();
     checkpoint(this);
     if(this.dungeon.startHint&&!this.finds?.size)startHint(this);
-    if(showFinds(this))return;
-    if(this.pending.length){this.openPackOnRest=false;rewards(this);return}
+    showFinds(this);
+    if(this.pending.length)rewards(this);
     if(this.openPackOnRest){
       this.openPackOnRest=false;
       this.updateInventoryUI();
-      this.overlayInventory.showModal();
+      this.overlayInventory.show();
       return;
     }
     const queued=this.nextStep;
@@ -716,7 +745,7 @@ class RogueEngine {
       if(!this.practice){this.stamps.add(this.biome.num);this.progress()}
       if(!this.practice)this.runStamps++;
       if(!this.practice)try {localStorage.setItem('rg-passport-v1',JSON.stringify([...this.stamps]))} catch {}
-      this.score+=200;this.celebrateUntil=performance.now()+540;
+      this.score+=200;this.addFloatingText(px,py,'+200','#ffd35a');this.celebrateUntil=performance.now()+540;
       this.spawnBurst(px,py,'#ffe572',22);
       this.showToast(this.biome.name+' jewel · +200 · +1 compass','#ffdc74');
     }
@@ -749,7 +778,7 @@ class RogueEngine {
         const kept=offerSupply(this,item.type);
         this.score += Math.round(60 * this.scoreMultiplier);
         this.sound.play('item');
-        this.addFloatingText(this.playerX, this.playerY, `+1 ${item.data.name}`, item.data.color || '#38bdf8');
+        this.addFloatingText(this.playerX, this.playerY, `+${60*this.scoreMultiplier} · ${item.data.name}`, item.data.color || '#38bdf8');
         this.spawnBurst(this.playerX, this.playerY, item.data.color || '#38bdf8', 14);
         if(kept)this.showToast(`Found ${item.data.name}! Added to satchel`, item.data.color || '#38bdf8');
       }
@@ -810,10 +839,12 @@ class RogueEngine {
     return this.dungeon.traps.find(t=>!t.triggered&&Math.abs(t.x-this.playerX)+Math.abs(t.y-this.playerY)===1);
   }
 
-  disarm(){
+  disarm(selected){
+    if(this.targeting)cancelLanding(this);
     if(this.state!=='IN_GAME'||this.turn||this.book.open||this.overlayInventory.open)return;
     if(!practiceAction(this,'disarm'))return;
-    const t=this.nearbyTrap();
+    const t=selected||this.nearbyTrap();
+    if(selected&&(selected.triggered||distance(heroPoint(this),selected)!==1))return;
     if(!t)return;
     if(!this.inventory.kit)return this.showToast('Find a Trap Kit in a chest first.','#ffcf77');
     this.usedSupply=true;this.inventory.kit--;
@@ -910,7 +941,8 @@ class RogueEngine {
   advanceLevel() {
     closeStory(this);
     this.sound.play('portal');soundLayer(this,'portal');
-    const quick=this.steps-this.floorStart<=this.par;
+    const rating=explorerRating(this.steps-this.floorStart,this.par,this.level);
+    const quick=rating.stars===3;
     const combo=quick&&this.dungeon.stamp?.taken;
     if(this.mode==='sprint')this.splits.push(Math.round(performance.now()-this.startClock));
     this.perfect=this.harmed?0:this.perfect+1;
@@ -920,38 +952,47 @@ class RogueEngine {
     this.hp+=restored;
     const gained=combo?Math.min(1,2-this.shieldHits):0;
     this.shieldHits+=gained;
+    clearNotes(this);this.pending=[];this.recent=[];this.finds=null;
     milestone(this);
-    const bonus = Math.round((300 + this.level * 150) * this.scoreMultiplier)+(quick?150:0);
+    const bonus = Math.round((300 + this.level * 150) * this.scoreMultiplier)+rating.points;
     this.score += bonus;
-    if(this.mode==='sprint'&&this.level===10)return this.triggerGameOver('All ten islands cleared',true);
+    if(this.mode==='sprint'&&this.level===10)return this.triggerGameOver('All ten islands cleared',true,rating);
     this.level++;
     if(this.mode==='endless'&&this.level>this.bestDepth){
       this.bestDepth=this.level;
       try{localStorage.setItem('rg-depth',this.level)}catch{}
     }
+    transition(this,'Crossing to island '+this.level,()=>{
     this.loadFloor(this.level);
+    this.addFloatingText(this.playerX,this.playerY,"+"+bonus+" crossing","#ffe077");
     checkpoint(this);
-    if(this.mode==='sprint')this.showToast(this.biome.name+' · '+raceTime(this.splits.at(-1)),'#ffe28a');
-    else this.arrival(restored,bonus,gained);
+    this.arrival(restored,bonus,gained,rating);
     this.updateInventoryUI();rewards(this);
+    });
   }
 
-  arrival(restored,bonus,combo){
+  arrival(restored,bonus,combo,rating){
     this.toast.classList.remove('show');
     const veil=document.getElementById('crossing');
     veil.querySelector('small').textContent='Island '+this.level+'  ·  '+this.biome.place;
     veil.querySelector('strong').textContent=this.biome.name;
-    veil.querySelector('span').textContent='+'+bonus+' points'+(combo?'   ✦   +'+combo+' armor':'')+(restored?'   ✦   +'+restored/20+' ♥':'');
+    const split=this.mode==='sprint'&&this.splits.length?' · '+raceTime(this.splits.at(-1)):'';
+    veil.querySelector('span').textContent=bonus?'+'+bonus+' total'+(combo?'   ✦   +'+combo+' armor':'')+(restored?'   ✦   +'+restored/20+' ♥':'')+split:this.dungeon.layout;
+    if(this.liveUI)showAward('island-award',rating);
     veil.classList.remove('arrive');
+    if(this.loading){this.arrivalPending=true;return}
     void veil.offsetWidth;
     veil.classList.add('arrive');
   }
 
-  triggerGameOver(cause,won=false) {
+  triggerGameOver(cause,won=false,rating=null) {
+    if(this.liveUI)showAward('final-award',rating);
+    if(this.state==='GAME_OVER')return;
     finishVoyage(this);
     if(this.mode==='sprint')this.elapsedTime=(performance.now()-this.startClock)/1000;
     this.overlayGameOver.querySelector('.game-over-header').textContent=won?'Sprint complete':'Run ended';
     this.overlayGameOver.querySelector('.game-over-skull').textContent=won?'✦':'◇';
+    this.defeatAt=null;
     this.state = 'GAME_OVER';
     document.getElementById('voyage-note').textContent=won?'All ten portals reached!':(this.collapse||cause.includes('collapsed'))?'Next time, take the long way around glowing cracks.':'Try waiting to brace before your next strike.';
     this.overlayGameOver.querySelector('.game-over-skull').innerHTML=enamel(won?'cup':this.mode==='sprint'?'sprint':'endless');
@@ -980,7 +1021,7 @@ class RogueEngine {
       ' · Splits '+this.splits.map((v,i)=>raceTime(v-(this.splits[i-1]||0))).join(' / '):'';
     document.getElementById('rank-mode').value=this.mode==='endless'?'endless':this.daily?'daily':'free';
     if(isHigh){
-      this.result={day:this.daily,splits:this.splits,ghost:this.daily?this.ghost:undefined,name:'Explorer',biome:this.climate,ms:Math.round(this.elapsedTime*1000),turns:this.steps};
+      this.result={score:this.score,date:today(),day:this.daily,splits:this.splits,ghost:this.daily?this.ghost:undefined,name:'Explorer',biome:this.climate,ms:Math.round(this.elapsedTime*1000),turns:this.steps};
       document.getElementById('player-name-input').value='';
       this.leaderboard.push(this.result);
       this.recordScore('');
@@ -990,40 +1031,43 @@ class RogueEngine {
     const highContainer = document.getElementById('highscore-input-container');
     if(highContainer)highContainer.style.display=won||this.mode==='endless'?'block':'none';
     if(globalThis.location)preparePost(this,won);
-    if(this.collapse){
-      const fall=this.collapse;
-      setTimeout(()=>{if(this.collapse===fall&&this.state==='GAME_OVER')this.overlayGameOver.classList.remove('hidden')},this.settings.reduce?0:690);
-    }else this.overlayGameOver.classList.remove('hidden');
+    clearNotes(this);
+    if(this.liveUI)finishAnimation(this,won);
+    else this.overlayGameOver.classList.remove('hidden');
     if(this.mode==='sprint')this.clockBoard=this.dungeon;
   }
 
   updateHUD() {
-    fieldHUD(this);updateHints(this);recordEnemies(this);
+    if(this.liveUI)updatePlayerCard(this);
+    updateHints(this);recordEnemies(this);
     this.refreshRoute();
     const hearts=(value,armor=false)=>Array.from({length:armor?Math.min(5,Math.ceil(value)):5},(_,i)=>
       '<i class="'+(armor?'armor':'life')+'" style="--life:'+Math.max(0,Math.min(100,(value-i)*100))+'%">♥</i>').join('');
-    this.hudHpText.innerHTML=hearts(this.hp/20)+(this.shieldHits?'<span class="armor-row">'+hearts(this.shieldHits,true)+(this.shieldHits>5?' +'+(this.shieldHits-5):'')+'</span>':'');
-    document.getElementById('effects').textContent=[this.brace?'Braced':'',this.immune>100?'Ward':this.immune?'Ward '+this.immune:'',this.routeOn?(this.route.length?"Compass":"Route blocked"):"",this.poisonTurns?'Poison':'',this.blindTurns?'Curse '+this.blindTurns:'',this.multiplierTurns?'2× '+this.multiplierTurns:''].filter(Boolean).join(' · ');
-    this.hudHpText.setAttribute('aria-label',Math.max(0,this.hp)/20+' of 5 hearts, '+this.shieldHits+' armor hearts');
-    const t=this.nearbyTrap(),button=document.getElementById('disarm');
-    button.hidden=!t;
-    if(t){
-      button.disabled=!this.inventory.kit;
-      button.innerHTML='<strong>'+(this.inventory.kit?'Disarm · '+this.inventory.kit:'Need Trap Kit')+'</strong><small>'+t.data.name+' · '+(t.type==='poison'?'½ + ½':t.data.damage===20?'1':'½')+' ♥</small>';
-
+    const healthKey=this.hp+"/"+this.shieldHits;
+    if(this.hudHpText._health!==healthKey){
+      this.hudHpText._health=healthKey;
+      this.hudHpText.innerHTML=hearts(this.hp/20)+(this.shieldHits?'<span class="armor-row" data-count="'+this.shieldHits+'">'+hearts(this.shieldHits,true)+(this.shieldHits>5?'<b class="extra">+'+(this.shieldHits-5)+'</b>':'')+'</span>':'');
     }
-
-    const formattedFloor = this.level < 10 ? `0${this.level}` : `${this.level}`;
+    if(this.liveUI)renderConditions(this);
+    this.hudHpText.setAttribute('aria-label',Math.max(0,this.hp)/20+' of 5 hearts, '+this.shieldHits+' armor hearts');
+    if(this.liveUI)kitControls(this);
     document.getElementById('hud').dataset.mode=this.mode;
     this.hudFloorNum.innerText = this.biome.name;
-    document.getElementById('journey').textContent=(this.dungeon.stamp?.taken?'★':'☆')+'  '+(this.steps-this.floorStart)+' / '+this.par+' turns';
+    const journey=document.getElementById('journey'),used=this.steps-this.floorStart;
+    const rating=explorerRating(used,this.par,this.level);
+    const turnKey=used+"/"+this.par+"/"+rating.stars;
+    if(journey._turnKey!==turnKey){
+      journey._turnKey=turnKey;journey.innerHTML=badgeStrip(rating.stars)+' '+used+' / '+this.par+' turns';
+    }
+    journey.dataset.hint='★★★  +150 pts\n★★☆  +100 pts\n★☆☆  +50 pts\n☆☆☆  0 pts';
+    journey.setAttribute('aria-label',used+' of '+this.par+' turns. '+journey.dataset.hint);
     this.hudBiomeName.innerText = `${this.mode==="sprint"?lands[this.climate]+" sprint":"Island"} · ${this.level}${this.mode==="sprint"?"/10":""}`;
     if(this.practice)this.hudBiomeName.innerText='Tutorial';
     this.hudBiomeName.style.color = this.biome.portalColor;
     this.hudScore.innerText = this.score.toLocaleString();
 
     const timeFormatted = this.formatTime(this.elapsedTime);
-    if (this.hudTimer) this.hudTimer.innerText = timeFormatted;
+    if (this.hudTimer) this.hudTimer.textContent = timeFormatted;
 
   }
 
@@ -1056,26 +1100,26 @@ class RogueEngine {
 
     bindBtn('disarm',()=>this.disarm());
     bindBtn('btn-start',()=>this.chooseMode('endless'));
-    bindBtn('resume',()=>this.startNewGame());
+    bindBtn('resume',()=>transition(this,'Resuming your island',()=>this.startNewGame()));
     bindBtn('btn-restart', () => {
-      document.getElementById('return-home').click();
+      if(this.loading||this.state!=='GAME_OVER')return;
+      this.recordScore(document.getElementById('player-name-input').value);
+      this.chooseMode(this.mode,this.climate,this.ranked);
     });
 
     bindBtn('btn-how-to-play', () => {
-      if (this.overlayGuide) this.overlayGuide.classList.remove('hidden');
+      if (this.overlayGuide){this.overlayGuide.classList.remove('compact','hidden');rankEl('guide-heading').textContent='Field guide';rankEl('btn-close-guide').textContent='Back';this.showGuideTopic('Travel');}
     });
     bindBtn('btn-close-guide', () => {
       if (this.overlayGuide) this.overlayGuide.classList.add('hidden');
     });
 
     bindBtn('btn-leaderboard', () => {
-      this.renderLeaderboardTable();
-      if (this.overlayLeaderboard) this.overlayLeaderboard.classList.remove('hidden');
+      this.openRanks();
     });
     bindBtn('btn-over-leaderboard', () => {
       this.recordScore(document.getElementById('player-name-input').value);
-      this.renderLeaderboardTable();
-      if (this.overlayLeaderboard) this.overlayLeaderboard.classList.remove('hidden');
+      this.openRanks();
     });
     bindBtn('btn-close-leaderboard', () => {
       if (this.overlayLeaderboard) this.overlayLeaderboard.classList.add('hidden');
@@ -1087,7 +1131,7 @@ class RogueEngine {
       if(this.turn){this.openPackOnRest=true;this.nextStep=null;return}
       this.updateInventoryUI();
       this.nextStep=null;
-      this.overlayInventory.showModal();
+      this.overlayInventory.show();
     };
 
     if (this.btnInventoryHeader) {
@@ -1105,12 +1149,13 @@ class RogueEngine {
       this.focusHero=this.magnification>0;
       const btn=document.getElementById('camera-focus');
       btn.setAttribute('aria-pressed',String(this.focusHero));
-      btn.textContent=this.focusHero?'−':'＋';
+      const label=this.focusHero?'Wide':'Follow';if(btn.textContent!==label)btn.textContent=label;
     };
     bindBtn('camera-focus',focus);
     const tilt=value=>{
       this.pitch=Math.max(.43,Math.min(Math.PI/2,value));
-      document.getElementById('camera-top').setAttribute('aria-pressed',String(this.pitch===Math.PI/2));
+      const top=document.getElementById('camera-top'),pressed=String(this.pitch===Math.PI/2);
+      if(top.getAttribute('aria-pressed')!==pressed)top.setAttribute('aria-pressed',pressed);
     };
     const overhead=()=>{
       const top=this.pitch!==Math.PI/2;
@@ -1121,12 +1166,12 @@ class RogueEngine {
     let pinch;
     this.canvas.addEventListener('touchmove',e=>{
       if(e.touches.length!==2||this.state!=='IN_GAME')return;
-      e.preventDefault();dragged=true;
+      e.preventDefault();dragged=true;this.cameraActiveUntil=performance.now()+120;
       const [a,b]=e.touches,d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
       if(pinch)setZoom((this.magnification??0)+(d-pinch)/300);
       pinch=d;
     },{passive:false});
-    this.canvas.addEventListener('touchend',()=>{pinch=null});
+    for(const type of ['touchend','touchcancel'])this.canvas.addEventListener(type,()=>{if(pinch)endDrag();pinch=null});
     this.canvas.addEventListener('wheel',e=>{
       if(this.state!=='IN_GAME'||!this.overlayGuide.classList.contains('hidden'))return;
       e.preventDefault();
@@ -1143,8 +1188,8 @@ class RogueEngine {
 
     bindBtn('restart-run',()=>{
       if(this.practice)return leavePractice(this);
-      confirmRun('End this run?',()=>{
-        this.pausedRun=false;this.turn=null;this.finds=null;this.newFoes=null;
+      confirmRun(this,'End this run?',()=>{
+        clearNotes(this);closeStory(this);this.pausedRun=false;this.turn=null;this.finds=null;this.newFoes=null;
         if(this.mode==='endless')try{localStorage.removeItem(saveKey)}catch{}
         this.overlayGuide.classList.add('hidden');this.state='TITLE_SCREEN';
         this.overlayTitle.classList.remove('hidden');this.homeStats();
@@ -1152,7 +1197,7 @@ class RogueEngine {
     });
 
     bindBtn('btn-menu-action', () => {
-      if (this.overlayGuide) this.overlayGuide.classList.toggle('hidden');
+      if (this.overlayGuide) toggleTrailMenu(this);
     });
 
     // Match the nearest compass quarter to the rotated board.
@@ -1211,18 +1256,20 @@ class RogueEngine {
       if (drag || !e.isPrimary || e.button !== 0 || !this.world3d || this.state !== 'IN_GAME') return;
       dragged = false;
       stopOrbit();
-      drag = { id:e.pointerId, x:e.clientX, y:e.clientY, pitch:this.pitch??.745, angle:this.world3d.angle };
+      drag = { id:e.pointerId, x:e.clientX, y:e.clientY, w:this.canvas.clientWidth,h:this.canvas.clientHeight,pitch:this.pitch??.745, angle:this.world3d.angle };
       this.canvas.setPointerCapture(e.pointerId);
     });
     this.canvas.addEventListener('pointermove', e => {
       if (pinch||!drag || drag.id !== e.pointerId) return;
+      const samples=e.getCoalescedEvents?.();if(samples?.length)e=samples.at(-1);
       const dx = e.clientX - drag.x;
-      if (!dragged && Math.hypot(dx, e.clientY - drag.y) < 6) return;
+      if (!dragged && Math.hypot(dx, e.clientY - drag.y) < 4) return;
       dragged = true;
-      this.canvas.style.cursor = 'grabbing';
+      if(e.pointerType==='touch')this.cameraActiveUntil=performance.now()+120;
+      else this.canvas.style.cursor = 'grabbing';
       const view = this.world3d;
-      tilt(drag.pitch+(e.clientY-drag.y)*1.6/this.canvas.clientHeight);
-      view.targetAngle = view.angle = drag.angle - dx * this.rotationSpeed * 2 * Math.PI / Math.max(1, this.canvas.clientWidth);
+      tilt(drag.pitch+(e.clientY-drag.y)*1.9/drag.h);
+      view.targetAngle = view.angle = drag.angle - dx * this.rotationSpeed * 2 * Math.PI / Math.max(1, drag.w);
     });
     for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
       this.canvas.addEventListener(event, e => {
@@ -1235,7 +1282,7 @@ class RogueEngine {
         if(['i','b'].includes(e.key.toLowerCase()))this.overlayInventory.close();
         return;
       }
-      if(document.querySelector('dialog[open]')||e.target.tagName==='INPUT')return;
+      if(document.querySelector('dialog[open]')||this.loading||e.target.tagName==='INPUT')return;
       if(!this.overlayLeaderboard.classList.contains('hidden')){
         if(e.key==='Escape')this.overlayLeaderboard.classList.add('hidden');
         return;
@@ -1270,12 +1317,13 @@ class RogueEngine {
       }
       if(!this.overlayGuide.classList.contains('hidden'))return;
       if (this.state === 'GAME_OVER') {
+        if(this.overlayGameOver.classList.contains('hidden'))return;
         const nameInput = document.getElementById('player-name-input');
         if (document.activeElement === nameInput && e.key === ' ') {
           return; // Allow typing space in name input
         }
         if (e.key === 'Enter' || e.key === ' ') {
-          document.getElementById('return-home').click();
+          if(!e.repeat)document.getElementById('btn-restart').click();
           e.preventDefault();
         }
         return;
@@ -1310,12 +1358,13 @@ class RogueEngine {
         case '4': this.useItem('multiplier'); break;
         case '5': this.useItem('antidote'); break;
         case '6': this.useItem('warp'); break;
+        case '8': this.useItem('repair');break;
         case '7': this.useItem('bomb'); break;
         case 'i': case 'I': case 'b': case 'B':
           toggleBag();
           break;
         case 'm': case 'M':
-          this.overlayGuide.classList.toggle('hidden');
+          toggleTrailMenu(this);
           break;
         default: handled = false;
       }
@@ -1331,6 +1380,7 @@ class RogueEngine {
       const clickY = e.clientY - rect.top;
       const grid = this.screenToGrid(clickX, clickY);
       if (grid) {
+        if(this.targeting)return selectLanding(this,grid);
         if(!this.practice&&!this.turn&&openStory(this,grid))return;
         const dx = grid.x - this.playerX;
         const dy = grid.y - this.playerY;
@@ -1376,12 +1426,17 @@ class RogueEngine {
   }
 
   addFloatingText(x, y, text, color) {
-    this.floatingTexts.push({ x: x + 0.5, y: y + 0.2, text, color, life: .62, maxLife: .62 });
+    const lift=this.floatingTexts.filter(t=>t.x===x+.5&&t.life>.22).length*.38;
+    this.floatingTexts.push({ x: x + 0.5, y: y + 0.2-lift, text, color, life: .62, maxLife: .62 });
   }
 
   loop(timestamp) {
-    const limit=this.settings.fps==='Auto'?0:Number(this.settings.fps);
-    if(limit&&timestamp-this.lastTime<1000/limit-1){requestAnimationFrame(t=>this.loop(t));return}
+    if(this.loading){this.lastTime=timestamp;requestAnimationFrame(t=>this.loop(t));return}
+    const limit=this.settings.fps==='Auto'?60:Number(this.settings.fps);
+    // Keep fractional frame time instead of losing a full refresh on 75/90/144 Hz displays.
+    const interval=1000/limit;
+    if(timestamp+1<this.nextFrame){requestAnimationFrame(t=>this.loop(t));return}
+    this.nextFrame=(timestamp-(this.nextFrame??timestamp)>interval?timestamp:(this.nextFrame??timestamp))+interval;
     if(this.music&&timestamp>(this.ambientAt||0))ambientDetail(this,timestamp);
     if (this.fpsMeter) this.frames++;
     if (this.fpsMeter && timestamp - this.fpsStart >= 750) {
@@ -1396,13 +1451,13 @@ class RogueEngine {
       const view = this.world3d;
       view.targetAngle = view.angle += this.orbitDirection * this.rotationSpeed * dt * 2.4;
     }
-    if(this.state==='TITLE_SCREEN'&&!this.book.open&&this.overlayGuide.classList.contains('hidden')&&this.overlayLeaderboard.classList.contains('hidden')&&timestamp-(this.lastPreview||0)>65){
-      this.lastPreview=timestamp;
+    if(this.state==='TITLE_SCREEN'&&!this.book.open&&this.overlayGuide.classList.contains('hidden')&&this.overlayLeaderboard.classList.contains('hidden')&&!document.querySelector('dialog[open]')){
       this.render();
     }
-    if(this.state!=='TITLE_SCREEN' && !this.book.open && !this.overlayInventory.open && !document.getElementById('settings').open && this.overlayGuide.classList.contains('hidden')){
+    if(this.state!=='TITLE_SCREEN' && !this.book.open && !document.getElementById('settings').open && this.overlayGuide.classList.contains('hidden')){
       this.update(dt);
       this.updateTurn(dt);
+      if(this.loading){requestAnimationFrame(t=>this.loop(t));return}
       if(this.finds?.size)showFinds(this);
       else if(this.newFoes?.size)meetEnemy(this);
       this.render();
@@ -1417,7 +1472,7 @@ class RogueEngine {
       this.elapsedTime=this.mode==='sprint'?(performance.now()-this.startClock)/1000:this.elapsedTime+dt;
       if (this.mode==="sprint"||previous !== Math.floor(this.elapsedTime)) {
       const timeFormatted = this.formatTime(this.elapsedTime);
-      if (this.hudTimer) this.hudTimer.innerText = timeFormatted;
+      if(this.hudTimer&&this.hudTimer.textContent!==timeFormatted)this.hudTimer.textContent=timeFormatted;
 
       }
     }
@@ -1433,7 +1488,7 @@ class RogueEngine {
       } else {
         const t = this.moveProgress;
         // Near-uniform travel with gentle acceleration and deceleration
-        const ease = t - Math.sin(2*Math.PI*t)*.072;
+        const ease = t*t*(3-2*t);
         this.renderPlayerX = this.fromPlayerX + (this.targetPlayerX - this.fromPlayerX) * ease;
         this.renderPlayerY = this.fromPlayerY + (this.targetPlayerY - this.fromPlayerY) * ease;
 
@@ -1455,7 +1510,7 @@ class RogueEngine {
             enemy.renderY = enemy.targetY;
           } else {
             const t = enemy.moveProgress;
-            const ease = t - Math.sin(2*Math.PI*t)*.072;
+            const ease = t*t*(3-2*t);
             enemy.renderX = enemy.fromX + (enemy.targetX - enemy.fromX) * ease;
             enemy.renderY = enemy.fromY + (enemy.targetY - enemy.fromY) * ease;
           }
@@ -1521,7 +1576,7 @@ class RogueEngine {
 
   recordScore(name){
     if(!this.result)return;
-    this.result.name=name.trim().slice(0,14)||'Explorer';
+    this.result.name=name.trim().slice(0,16)||'Explorer';
     this.leaderboard=trimTimes(this.leaderboard);
     try{localStorage.setItem('rg-sprints-v1',JSON.stringify(this.leaderboard))}
     catch{this.showToast('Time kept for this session only · Storage unavailable')}

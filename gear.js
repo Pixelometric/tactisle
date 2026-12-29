@@ -1,6 +1,7 @@
 // Shared illustrations for the field belt and pack.
 const gearArt={
-  kit:'<path fill="#bd6a33" d="M6 25h52v28H6z"/><path fill="#ffce64" d="M5 20h54v13H5z"/><path fill="#fff2bc" d="M23 20V10h18v10h-5v-5h-8v5zM28 30h8v11h-8z"/><path stroke="#fff3c7" d="M14 40v7m5-7v7"/>',
+  kit:'<path fill="#bedce4" d="M24 4L21 18L44 50L35 56L12 21L14 9ZM40 4L43 18L20 50L29 56L52 21L50 9Z"/><path fill="#ff7040" d="M23 33L32 40L19 60L8 54ZM41 33L32 40L45 60L56 54Z"/><circle fill="#ffda65" cx="32" cy="28" r="6"/>',
+  repair:'<path fill="#7fce86" d="M22 8H42V23L52 31V55H12V31L22 23Z"/><path fill="#f6b85e" d="M18 6H46V17H18Z"/><path fill="#fff7c0" d="M29 29H36V36H43V43H36V50H29V43H22V36H29Z"/>',
   health:'<path fill="#deb676" d="M22 5h20v12H22z"/><path fill="#ffd7c9" d="M20 15h24v6h-4v5a18 18 0 1 1-16 0v-5h-4z"/><path fill="#ec344b" stroke="none" d="M17 36Q25 31 32 36T47 36A15.5 15.5 0 1 1 17 36"/><path stroke="white" d="M32 39v11m-5.5-5.5h11"/>',
   shield:'<path fill="#ffd26c" d="M32 4Q41 12 56 13V29Q55 49 32 60Q9 49 8 29V13Q23 12 32 4Z"/><path fill="#2f88be" d="M32 12L49 18V31Q48 43 32 52Q16 43 15 31V18Z"/><path fill="#94ecff" stroke="none" d="M32 15L18 20V30Q19 41 32 49Z"/><path fill="#fff2b0" d="M32 20L39 31L32 41L25 31Z"/>',
   scanner:'<circle cx="32" cy="34" r="25" fill="#ecae49"/><circle cx="32" cy="34" r="19" fill="#1e596b"/><path stroke="#63f0c6" fill="none" d="M16 34H48M32 18V50M23 34a9 9 0 1 0 18 0a9 9 0 1 0-18 0"/><path fill="#fff2a0" d="M32 34L46 22L37 37L19 46Z"/>',
@@ -36,7 +37,7 @@ function drawPack(g){
     const key=e.target.closest('[data-item]')?.dataset.item;
     if(key)g.useItem(key);
   };
-  const grid=g.modalInventoryList;
+  packDetails(g);const grid=g.modalInventoryList;
   const info=document.getElementById('pack-inspect');
   const use=document.getElementById('pack-use');
   document.getElementById('pack-count').textContent=total+' / '+capacity(g)+' supplies';
@@ -53,7 +54,7 @@ function drawPack(g){
   grid.innerHTML=held.map(k=>button(k,false)).join('');
   function select(key){
     g.packSelection=key;
-    const item=ITEMS[key],reason=unavailable(g,key)||(g.practice&&lessons[g.practice.index][0]!==({health:'heal',scanner:'path',kit:'disarm'})[key]?'Follow Pip first':'');
+    const item=ITEMS[key],reason=unavailable(g,key)||(g.practice&&lessons[g.practice.index][0]!==({health:'heal',scanner:'path',kit:'disarm'})[key]?'Finish PiP’s current step first':'');
     for(const tile of grid.children)tile.setAttribute('aria-pressed',tile.dataset.item===key);
     info.innerHTML=gearIcon(key)+'<div><h3>'+item.name+'</h3><p>'+item.desc+'</p></div>';
     use.disabled=!!reason;

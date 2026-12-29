@@ -7,9 +7,20 @@ function installPatch(g){
  new ResizeObserver(()=>document.documentElement.style.setProperty('--lesson-height',lesson.offsetHeight+'px')).observe(lesson);
  document.querySelectorAll('.key-open').forEach(btn=>btn.onclick=()=>tileKey(g));
  const film=document.getElementById('film'),video=film.querySelector('video');
- document.querySelectorAll('.film-open').forEach(btn=>btn.onclick=()=>{film.showModal();video.play().catch(()=>{})});
- film.onclose=()=>video.pause();film.querySelector('button').onclick=()=>film.close();
- installRankings(g);
+ const retry=rankEl('film-retry');
+ let playback=0;
+ function play(reload=false){
+   const id=++playback;retry.hidden=true;
+   if(reload||video.error||video.ended)video.load();
+   video.play().catch(()=>{if(id===playback&&film.open)retry.hidden=false});
+ }
+ video.onerror=()=>{if(film.open)retry.hidden=false};
+ video.onstalled=()=>{if(film.open)retry.hidden=false};
+ video.onplaying=()=>retry.hidden=true;
+ retry.onclick=()=>play(true);
+ document.querySelectorAll('.film-open').forEach(btn=>btn.onclick=()=>{film.showModal();play()});
+ film.onclose=()=>{playback++;video.pause()};rankEl('film-close').onclick=()=>film.close();
+ installRankings(g);installPreviewUI(g);
 }
 function soundLayer(g,type){
  const ctx=g.sound.ctx;
@@ -52,6 +63,7 @@ function breaksOnEntry(g,i){
    !(indexOfTile(d,d.portalPos)===i&&bossAlive(d));
 }
 function paintKey(ctx,g,project,inWorld){
+ if(g.liveUI)placeKitButtons(g,project);
  const d=g.dungeon,n=d.width,f=d.field,now=performance.now();
  if(!f)return;
  const pulse=g.settings.reduce?0:Math.sin(now*.007);
@@ -89,7 +101,7 @@ function paintKey(ctx,g,project,inWorld){
    shimmer(x,y,r,color,t.x*.37+t.y*.23);
  }
  const at=t=>indexOfTile(d,t),portal=d.portalPos;
- halo(portal,'#53fff6',32+4*pulse);if(bossAlive(d))badge(at(portal),'LOCK','#78f8ff',.66);
+ halo(portal,'#53fff6',inWorld?34+3*pulse:42+4*pulse);if(bossAlive(d))badge(at(portal),'LOCK','#78f8ff',.66);
  for(const t of d.items)if(!t.collected&&(t.revealed||distance(t,heroPoint(g))<=2)){
    halo(t,'#ffbd35',18);badge(at(t),'Item','#ffd336',.58);
  }
@@ -106,7 +118,6 @@ function paintKey(ctx,g,project,inWorld){
    const [x,y]=project(i%n,.13,Math.floor(i/n));ctx.fillStyle='#42586e';ctx.fillRect(x-7,y-5,14,10);ctx.fillStyle='#b3e3ed';ctx.fillRect(x-7,y-7,14,4);
    badge(i,'Wall','#b3e3ed',.5);
  }
- for(const [j,t] of (g.pending[0]?.options||[]).entries())if(t.label)badge(at(t),'ABC'[j],['#42ffbe','#ffee75','#d7bcff'][j]);
  if(g.daily&&g.bestGhost){
    const p=g.bestGhost.find(r=>r[0]===g.level&&r[1]===g.steps-g.floorStart+1);
    if(p)badge(p[3]*n+p[2],'Ghost','#fff');
@@ -134,15 +145,15 @@ function enemyLight(e){
 // A single tile-space canvas for both renderers. It never contains UI or floating labels.
 function updateFloorLight(view,g,now){
  const d=g.dungeon,n=d.width,low=g.settings.quality==='Low';
- const size=low?40:Math.min(96,Math.floor(768/n));
+ const size=low?40:Math.min(g.viewportWidth<820&&g.settings.quality==='Auto'?56:96,Math.floor(768/n));
  const canvas=view.floorInk??=document.createElement('canvas');
  if(canvas.width!==n*size||canvas.height!==n*size){
    view.floorPaint?.map.dispose();
    canvas.width=canvas.height=n*size;view.inkBoard=null;
  }
- if(view.inkBoard===d&&view.inkSteps===g.steps&&view.inkTurn===g.turn?.phase&&
-    view.inkLanding===d.landings&&now-view.inkAt<(low?100:60))return false;
- view.inkAt=now;view.inkBoard=d;view.inkSteps=g.steps;view.inkTurn=g.turn?.phase;view.inkLanding=d.landings;
+ if(view.inkTarget===g.targeting&&view.inkBoard===d&&view.inkSteps===g.steps&&view.inkTurn===(g.turn?.phase==="player")&&
+    view.inkLanding===d.landings&&now-view.inkAt<(now<g.cameraActiveUntil?220:low||view.quality<.8?115:75))return false;
+ view.inkTarget=g.targeting;view.inkAt=now;view.inkBoard=d;view.inkSteps=g.steps;view.inkTurn=g.turn?.phase==="player";view.inkLanding=d.landings;
  const ctx=canvas.getContext('2d'),at=t=>indexOfTile(d,t);
  ctx.clearRect(0,0,canvas.width,canvas.height);
  if(!d.field)return true;

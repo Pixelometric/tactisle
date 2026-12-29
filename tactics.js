@@ -9,13 +9,13 @@ function indexOfTile(d,p){return p.y*d.width+p.x}
 function distance(a,b){return Math.abs(a.x-b.x)+Math.abs(a.y-b.y)}
 function heroPoint(g){return {x:g.playerX,y:g.playerY}}
 function hitGuardian(g,e,damage,trap=false){
-  if(e.dead)return;
+  if(e.dead||e.boss)return;
   e.hp-=damage;
   g.world3d?.impact?.(e,0,0);
   g.addFloatingText(e.x,e.y,'−'+damage/20+' ♥','#ffbd6c');
   if(e.hp>0)return;
   if(e.stolen)offerSupply(g,e.stolen);
-  e.dead=true;g.kills++;g.score+=e.data.scoreValue||100;
+  e.dead=true;g.kills++;g.score+=e.data.scoreValue||100;g.addFloatingText(e.x,e.y,'+'+(e.data.scoreValue||100),'#ffd35a');
   if(trap)g.trapKills++;
   g.progress('wins',trap&&'trapWins');
   g.spawnBurst(e.x,e.y,e.data.color,12);
@@ -62,7 +62,7 @@ function wound(g,e,amount){
   const dmg=g.absorb(amount);
   g.hp-=dmg;
   g.world3d?.strike?.(e,Math.sign(g.playerX-e.x),Math.sign(g.playerY-e.y));
-  g.sound.play('enemy_attack');
+  g.sound.play('enemy_attack');soundLayer(g,'guardian');
   if(dmg){
     g.flashImpact(dmg>10?'heavy_damage':'damage');
     g.world3d?.impact?.(null,Math.sign(g.playerX-e.x),Math.sign(g.playerY-e.y),32);
@@ -111,7 +111,7 @@ function actGuardian(g,e){
     }else cells.push(i);
     if(cells.includes(i)){
       e.warning=cells;
-      g.sound.play('alert');g.showToast(e.data.name+' · '+styles[type]+' · Leave the double rings!');
+      g.sound.play('alert');g.showToast(e.data.name+' · '+styles[type]+' · Move off the red tiles!');
       return;
     }
   }
@@ -149,6 +149,6 @@ function respond(g){
   const e=candidates(g)[0];
   if(!e)return;
   g.enemyCursor=(g.dungeon.enemies.indexOf(e)+1)%g.dungeon.enemies.length;
-  actGuardian(g,e);
+  if(e.boss)actBoss(g,e);else actGuardian(g,e);
   return e;
 }

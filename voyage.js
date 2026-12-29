@@ -19,6 +19,7 @@ let building;
 function roll(key='terrain'){return draw(building,key)}
 function today(){return new Date().toISOString().slice(0,10)}
 function resetVoyage(g){
+  g.encounters={};g.newFoes=new Set();
   g.daily=g.mode==='sprint'&&g.ranked?today():'';
   g.seed=g.daily?'day2-'+g.daily+'-'+g.climate:Math.random().toString(36).slice(2);
   g.pending=[];g.revived=false;g.immune=0;g.brace=false;
@@ -31,7 +32,7 @@ const saveKey='rg-endless-2';
 function checkpoint(g){
   if(g.mode!=='endless'||g.practice||g.turn||g.state!=='IN_GAME'||g.hp<=0)return;
   const d=g.dungeon;
-  const data={hero:Object.fromEntries(runFields.map(k=>[k,g[k]])),pool:g.pool.map(r=>r.num),num:g.biome.num,
+  const data={encounters:g.encounters,unread:[...(g.newFoes||[])],patch:2,hero:Object.fromEntries(runFields.map(k=>[k,g[k]])),pool:g.pool.map(r=>r.num),num:g.biome.num,
     enemies:d.enemies,items:d.items.map(({openedAt,lid,...item})=>item),traps:d.traps,stamp:d.stamp,visits:Array.from(d.visits),rng:g.rng,field:d.field};
   try{localStorage.setItem(saveKey,JSON.stringify(data))}
   catch{if(!g.saveWarning){g.saveWarning=true;g.showToast('Storage unavailable · Keep this game open')}}
@@ -45,12 +46,15 @@ function restoreVoyage(g){
     const h=s.hero;
     if(!Number.isInteger(h.level)||h.level<1||!h.hp||!h.seed)throw Error('Invalid run');
     g.mode='endless';g.seed=h.seed;g.level=h.level;g.pool=[...s.pool,s.num].map(i=>REGIONS[i-1]);
-    g.state='IN_GAME';g.loadFloor(h.level);
+    g.state='IN_GAME';g.legacyFloor=!s.patch||h.level%10===0&&!s.field?.pillars;
+    try{g.loadFloor(h.level)}finally{g.legacyFloor=false}
     const d=g.dungeon;
     if(s.visits.length!==d.width*d.height||d.map[h.playerY][h.playerX])throw Error('Changed terrain');
     for(const k of runFields)g[k]=h[k];
+    g.inventory.repair??=0;
     Object.assign(d,{enemies:s.enemies,items:s.items,traps:s.traps,stamp:s.stamp,field:s.field});
-    d.visits.set(s.visits);
+    g.encounters=s.encounters||{};g.newFoes=new Set(s.unread||[]);
+    d.visits.set(s.visits);d.leftStart=s.visits.filter(Boolean).length>1;
     g.visitedTiles=new Set(s.visits.flatMap((v,i)=>v?[i%d.width+','+Math.floor(i/d.width)]:[]));
     g.rng=s.rng;g.renderPlayerX=g.fromPlayerX=g.targetPlayerX=h.playerX;
     g.renderPlayerY=g.fromPlayerY=g.targetPlayerY=h.playerY;
@@ -83,7 +87,7 @@ function finishVoyage(g){
   try{
     localStorage.removeItem(saveKey);
     const list=JSON.parse(localStorage.getItem('rg-highs')||'[]');
-    list.push({score:g.score,level:g.level,steps:g.steps});
+    list.push({date:today(),score:g.score,level:g.level,steps:g.steps});
     localStorage.setItem('rg-highs',JSON.stringify(list.sort((a,b)=>b.score-a.score).slice(0,20)));
   }catch{}
 }

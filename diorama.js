@@ -1,14 +1,14 @@
 class Diorama extends RogueWorld3D {
   constructor(canvas) {
     super();
-    const T=THREE, r=this.r=new T.WebGLRenderer({antialias:true,alpha:false});
-    this.quality=1;
+    const T=THREE, r=this.r=new T.WebGLRenderer({antialias:window.innerWidth>820,alpha:false});
+    this.quality=window.innerWidth<820?.84:1;
     r.domElement.addEventListener('webglcontextlost',event=>{
       event.preventDefault();
       this.contextLost=true;
       r.domElement.remove();
     },{once:true});
-    this.frameSum=0;
+    this.frameSum=0;this.headroom=0;
     this.frameCount=0;
     r.shadowMap.enabled=true;
     r.shadowMap.autoUpdate=false;
@@ -186,7 +186,8 @@ class Diorama extends RogueWorld3D {
     p('box',x+.28,y+1.27,z-.17,.2,.08,.2,'#d1ad85');
     for(let i=0;i<6;i++)p('box',x+(i-2.5)*.16,y+.04,z+.52,.15,.07,.36,'#b07a49');
   }
-  build(game) {
+  build(game) {for(const _ of this.buildSlices(game)){}}
+  *buildSlices(game) {
     const T=THREE,d=game.dungeon,n=d.width;
     this.world?.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.userData.figure||o.userData.lane)o.geometry.dispose();if(o.isLight)o.dispose?.()});
     const scene=this.world=new T.Scene();
@@ -209,7 +210,7 @@ class Diorama extends RogueWorld3D {
     sun.castShadow=true;
     Object.assign(sun.shadow.camera,{left:-n*.81,right:n*.81,top:n*.81,bottom:-n*.81,near:.1,far:40});
     sun.shadow.camera.updateProjectionMatrix();
-    const shadow=game.settings?.quality==='Low'?768:1536;
+    const shadow=game.settings?.quality==='Low'||(game.viewportWidth<820&&game.settings.quality==='Auto')?512:1024;
     sun.shadow.mapSize.set(shadow,shadow);sun.shadow.radius=2.4;sun.shadow.normalBias=.016;sun.shadow.bias=-.00018;
     scene.add(sun,sun.target);
     const main=game.biome,guest=main.guest;
@@ -233,6 +234,7 @@ class Diorama extends RogueWorld3D {
     let homes=0;
     const village=d.layout==='Hill villages'||d.layout==='Courtyards';
     for(let x=0;x<n;x++)for(let z=0;z<n;z++){
+      if(z===0)yield;
       const band=(x-n/2)*Math.cos(main.wind)+(z-n/2)*Math.sin(main.wind)+Math.sin(x*.93+z*.7)*1.28;
       const region=band>.45?guest:main,id=region.climate,forest=id==='forest';
       const [floor,edge,cap]=colors[id];
@@ -345,6 +347,7 @@ class Diorama extends RogueWorld3D {
     this.wildlife.count=0;this.wildlife.frustumCulled=false;
     scene.add(this.wildlife);
     this.fx.beacon.position.y+=d.heights[d.portalPos.y][d.portalPos.x];
+    yield;
     this.flush(scene);
     laneLight(this,d);
     scene.add(this.trail,this.fractures);
@@ -449,7 +452,7 @@ class Diorama extends RogueWorld3D {
     for(const e of d.enemies)if(!e.dead&&!this.people.some(p=>p.e===e))this.people.push(makeFigure(this,e));
   }
   cue(e,name,dx,dz,delay=0){
-    this.motionUntil=performance.now()+delay+255;
+    this.motionUntil=performance.now()+delay+330;
     if(!this.motion)return;
     const state=this.motion.get(e)||{};
     state[name]={start:performance.now()+delay,dx,dz};
@@ -463,14 +466,15 @@ class Diorama extends RogueWorld3D {
     for(const {e,group,bird,torso,hip,legs,knees,arms,eyes,head,wings,phase} of this.people){
       const {attack,hit}=this.motion.get(e)||{};
       const progress=(event,ms)=>event?Math.min(1,Math.max(0,(now-event.start)/ms)):1;
-      const swing=progress(attack,155),hurt=progress(hit,145);
-      const fall=e?.dead?progress(hit,245):0;
+      const swing=progress(attack,188),hurt=progress(hit,175);
+      const fall=e?.dead?progress(hit,325):0;
       group.visible=fall<1;
       if(!group.visible)continue;
       const t=now*.001+phase,breath=Math.sin(t*3.1);
       const step=e?e.moveProgress:g.moveProgress;
       const stride=Math.sin(2*Math.PI*step);
-      const thrust=Math.sin(Math.PI*Math.pow(swing,.66));
+      // Accelerate into contact, then ease back before another strike.
+      const thrust=.5-.5*Math.cos(Math.PI*(swing<.29?swing/.29:(1-swing)/.71));
       const recoil=Math.sin(Math.PI*hurt)*(1-hurt);
       const offset=axis=>thrust*.27*(attack?.[axis]||0)+recoil*.23*(hit?.[axis]||0);
       const slime=e?.type==='slime',ghost=e?.type==='shadow';
@@ -493,7 +497,7 @@ class Diorama extends RogueWorld3D {
       group.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*
         (group.userData.tick ? 1-Math.exp(-(now-group.userData.tick)/(step<1||thrust>.1?28:140)) : 1);
       group.userData.tick=now;
-      group.rotation.z=fall*1.65+recoil*.35*Math.sin(hurt*14);
+      group.rotation.z=fall*1.65+recoil*.19;
       if(e?.boss){
         group.scale.setScalar(1.56*(1-fall*fall)*(1+.024*breath));
         group.rotation.x=.1*stride+.21*thrust-.15*recoil;
@@ -503,7 +507,11 @@ class Diorama extends RogueWorld3D {
       const size=stature*(1-fall*fall);
       const squash=(slime?.04:.009)*breath+.13*recoil;
       group.scale.set(size*(1+squash),size*(1-squash),size*(1+squash));
-      torso.position.y=hip+.004*breath-.01*stride*stride-.016*thrust;
+      // Bend the knees after a lethal hit. Collapse has its own fall.
+      const down=!e&&!g.collapse&&g.state==='GAME_OVER'&&g.defeatAt!=null
+        ?Math.max(0,Math.min(1,(now-g.defeatAt-100)/630)):0;
+      const kneel=down*down*(3-2*down);
+      torso.position.y=hip*Math.cos(.98*kneel)+.004*breath-.01*stride*stride-.016*thrust;
       torso.rotation.x=.23*thrust-.29*recoil+(e?.warning?-.22:!e&&g.hp<=30?.12+.04*breath:0);
       torso.rotation.y=(e?-.44:.53)*thrust+.08*stride;
       if(!e&&g.celebrateUntil>now&&!g.settings?.reduce){
@@ -517,14 +525,15 @@ class Diorama extends RogueWorld3D {
       }
       head.rotation.y=.13*Math.sin(t*1.65)*(1-thrust);
       if(!e&&step===1)head.rotation.y+=Math.max(0,Math.sin(t*.72)-.75)*1.8;
-      head.rotation.x=-.28+.038*breath-.12*recoil+.087*thrust;
+      torso.rotation.x+=kneel*.55;
+      head.rotation.x=-.28+.038*breath-.12*recoil+.087*thrust+kneel*.52;
       for(let j=0;j<wings.length;j++)wings[j].rotation.z=(j?1:-1)*(.29+.47*Math.sin(t*6.8));
       eyes.scale.y=1-.92*Math.max(0,1-Math.abs(t%3.65-2.79)/.085);
       for(let i=0;i<2;i++){
         const sign=i?1:-1;
         const leg=legs[i],swingPhase=sign*stride;
         const lift=Math.max(0,swingPhase);
-        const bend=.54*lift+.12*thrust;
+        const bend=.54*lift+.12*thrust+1.96*kneel;
         leg.rotation.x=-swingPhase*.49-bend*.5;
         knees[i].rotation.x=bend;
         const shin=leg.rotation.x+bend;
@@ -577,34 +586,47 @@ class Diorama extends RogueWorld3D {
     if(changed){this.populate(g);this.actorKey=key}
     const elapsed=now-(this.sampleTime??now);
     this.sampleTime=now;
-    if(g.state==='IN_GAME'&&g.settings?.fps!=='30'&&elapsed>0&&elapsed<150){
+    // Drop resolution promptly under load and recover slowly to avoid reallocating every second.
+    if(g.state==='IN_GAME'&&g.settings.quality==='Auto'&&elapsed>0&&elapsed<200){
       this.frameSum+=elapsed;
-      if(++this.frameCount>=60){
-        const avg=this.frameSum/this.frameCount;
-        this.quality=Math.max(.65,Math.min(1,this.quality+(avg>23?-.1:avg<18?.05:0)));
+      if(++this.frameCount>=24){
+        const avg=this.frameSum/this.frameCount,cap=g.settings.fps==='30';
+        if(avg>(cap?38:26)){
+          this.quality=Math.max(.52,this.quality-(avg>43?.16:.08));this.headroom=0;
+        }else if(avg<(cap?34:18)&&++this.headroom>=8){
+          this.quality=Math.min(1,this.quality+.04);this.headroom=0;
+        }else if(avg>=(cap?34:18))this.headroom=0;
         this.frameCount=this.frameSum=0;
       }
     }
     if(g.settings?.quality&&g.settings.quality!=='Auto')this.quality=({High:1,Low:.58,Medium:.8})[g.settings.quality];
     if(w!==this.w||h!==this.h||this.appliedQuality!==this.quality){
       this.w=w;this.h=h;this.appliedQuality=this.quality;
-      const ratio=Math.min(devicePixelRatio,1.25,Math.sqrt(1800000/(w*h)))*this.quality;
+      const ratio=Math.min(devicePixelRatio,w<820&&g.settings.quality==='Auto'?1:1.25,Math.sqrt(1800000/(w*h)))*this.quality;
       this.r.setDrawingBufferSize(w,h,ratio);
     }
     const cam=this.camera;
     const lobby=g.state==='TITLE_SCREEN',stacked=w/h<.96;
     cam.aspect=w/h;
-    if(lobby)cam.setViewOffset(w,h,stacked?0:-w*.195,stacked?h*.167:0,w,h);
+    // Glide from the center of the chart to the home screen without a scene swap.
+    const left=lobby?Math.max(0,(g.introUntil||0)-now):0;
+    const fade=Math.min(1,left/1450),intro=fade*fade*(3-2*fade);
+    if(lobby)cam.setViewOffset(w,h,stacked?0:-w*.195*(1-intro),h*((stacked?.167:0)*(1-intro)-(stacked?.042:.009)*intro),w,h);
     else if(cam.view?.enabled)cam.clearViewOffset();
     cam.updateProjectionMatrix();
-    const pitch=lobby?.826:(g.pitch??.745);
+    const pitch=lobby?.826-.19*intro:(g.pitch??.745);
     const overheadFit=n*2.87/Math.min(cam.aspect,1);
     const baseFit=n*Math.max(2.36,2.54/cam.aspect);
     const overview=baseFit+(overheadFit-baseFit)*Math.max(0,(pitch-.745)/(Math.PI/2-.745));
-    const follow=lobby?0:g.magnification??(g.focusHero?1:0);
+    const ending=g.state==='GAME_OVER'&&g.defeatAt!=null;
+    const focus=ending?Math.min(1,(now-g.defeatAt)/920):0;
+    const normalZoom=g.magnification??(g.focusHero?1:0);
+    const follow=lobby?0:normalZoom+Math.max(0,1-normalZoom)*focus*focus*(3-2*focus);
     const blend=1-Math.exp(-Math.min(70,elapsed)/90);
     const zoom=this.zoom=fresh?follow:(this.zoom??0)+(follow-(this.zoom??0))*blend;
-    const radius=lobby?n*Math.max(2.39,stacked?2.75/cam.aspect:3.98/cam.aspect,stacked?5.04:0):overview+(Math.min(overview*.78,Math.max(8.3,7.6/cam.aspect))-overview)*zoom;
+    const homeFit=Math.max(2.39,stacked?2.75/cam.aspect:3.98/cam.aspect,stacked?5.04:0);
+    const approach=Math.max(homeFit,3.76)+.58*Math.min(1,left/5000);
+    const radius=lobby?n*(homeFit+(approach-homeFit)*intro):overview+(Math.min(overview*.78,Math.max(8.3,7.6/cam.aspect))-overview)*zoom;
     const focusX=g.renderPlayerX+.5,focusZ=g.renderPlayerY+.5;
     this.panX=fresh?focusX:this.panX+(focusX-this.panX)*blend;
     this.panZ=fresh?focusZ:this.panZ+(focusZ-this.panZ)*blend;
@@ -619,9 +641,10 @@ class Diorama extends RogueWorld3D {
     this.clock.value=now*.001;
     this.fx.beacon.intensity=1.4+.34*Math.sin(now*.004);
     // Shadows follow turns at a lower cadence. Always bake the final resting pose.
-    const moving=!!g.turn||now<(this.motionUntil||0);
+    const travelling=g.moveProgress<1||g.turn?.actor?.moveProgress<1;
+    const moving=travelling||now<(this.motionUntil||0);
     this.r.shadowMap.needsUpdate=changed||(this.wasMoving&&!moving)||
-      (moving&&now-(this.lastShadow||0)>=80);
+      (travelling&&now-(this.lastShadow||0)>=(this.quality<.85?150:90));
     if(this.r.shadowMap.needsUpdate)this.lastShadow=now;
     this.wasMoving=moving;
     // Rebatch only on arrival, including repeat visits where the set size stays fixed.
