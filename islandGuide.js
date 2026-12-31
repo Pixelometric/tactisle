@@ -2,11 +2,11 @@
 const tileStyles={
  hide:['#79f891','Hide','Green leaves hide you from distant guardians.'],
  link:['#cd94ff','Warp','Violet sparks carry you to the paired tile if clear.'],
- slide:['#ff66be','Slide','Pink ice slides you one extra step if the next tile is safe.'],
+ slide:['#74e6ff','Slide','Slide in a straight line until blocked.'],
  jump:['#ffbd61','Jump','A gust jumps over one tile to a safe landing.'],
  bounce:['#aaff63','Bounce','Leaves bounce you one safe step forward.'],
  fragile:['#ff936d','Fragile','Step here once only. Returning breaks the tile.'],
- fire:['#ff6142','Danger','Leave red sparks before the attack. Hot ground hurts you.'],
+ fire:['#ff6142','Danger','Leave red sparks before the attack. Hot ground burns half a heart on entry and every three seconds. Move or use a vial.'],
  heat:['#ff936d','Heat','The ground burns every third turn.'],
  ward:['#74ffe0','Ward','Clear blindness and gain protection from curses and poison.'],
  dust:['#ffbc73','Dust','Dust limits how far you can see.'],
@@ -83,7 +83,7 @@ const weatherType={forest:'hide',desert:'dust',tundra:'slide',magma:'heat',cave:
 const padTypes=['','tide','fragile','hide','link','wind','heat','slide','prize','prize','mist','prize','link','shift','','prize'];
 const enemyTips={
  paw:'Hunts along straight paths. Turn a corner to break pursuit.',
- horn:'Lines up a charge. Step sideways off the red path.',
+ horn:'Lines up a charge. Step sideways off the striped path.',
  wing:'Can leap two tiles in a straight line. Keep a corner between you.',
  scale:'Leaves a damaging trail. Wait for it to cool before following.',
  flame:'Leaves burning ground. Avoid its trail.',
@@ -104,7 +104,7 @@ function enemyIcon(name,type){
 }
 function enemyInfo(g,e){
  const type=e.boss?'boss-'+g.biome.climate:school(e);
- return [type,e.data.name,e.boss?habitats[g.biome.climate][5]+' Two sword hits take one heart. Push it onto a trap or crack to take a heart immediately. Dodge the red path. Defeat it to unlock the portal.':enemyTips[type]||'Move next to it and strike.'];
+ return [type,e.data.name,e.boss?habitats[g.biome.climate][5]+' Two sword hits take one heart. Push it onto a trap or crack to take a heart immediately. Dodge the striped path. Defeat it to unlock the portal.':enemyTips[type]||'Move next to it and strike.'];
 }
 function recordEnemies(g){
  if(g.practice||g.state!=='IN_GAME')return;
@@ -113,24 +113,17 @@ function recordEnemies(g){
    const [id,name,desc]=enemyInfo(g,e);
    if(e.dead||g.encounters[id])continue;
    g.encounters[id]={name,desc};
-   g.newFoes??=new Set();g.newFoes.add(id);
+
  }
 }
 function confirmRun(g,title,action){
- discovery(title,'End current run',action).textContent='Your achievements and records stay. This run cannot be resumed.';
+ discovery(title,'End current run',action).textContent='You’ll keep your achievements and records. If you end this run, you can’t resume it.';
  const box=document.getElementById('discovery'),back=box.querySelector('#brief');
  back.hidden=false;back.textContent='Keep playing';back.onclick=()=>{
    box.close();
    g.overlayGuide.classList.add('hidden');
    if(g.pausedRun)transition(g,'Resuming your island',()=>g.startNewGame());
  };box.oncancel=null;back.focus();
-}
-function meetEnemy(g){
- if(!g.overlayGuide.classList.contains('hidden')||!g.newFoes?.size||g.turn||g.practice||g.state!=='IN_GAME'||document.querySelector('dialog[open]'))return;
- for(const id of g.newFoes){
-   const info=g.encounters[id];notice(g,info.name,info.desc.split('.')[0],enemyIcon(info.name,id),'map',info.desc,'danger');
- }
- g.newFoes.clear();checkpoint(g);
 }
 function islandTiles(g){
  const f=g.dungeon.field;
@@ -146,13 +139,30 @@ function updateHints(g){
  d.tileEffects=islandTiles(g);
  const types=new Set(d.tileEffects.values());
 
- const tips={hide:'Hide from pursuit',slide:'Slide forward',jump:'Jump ahead',bounce:'Bounce ahead',fragile:'Cross only once',link:'Warp to its pair',heat:'Burns every 3 turns',dust:'Shorter sight',ward:'Clear blindness',wind:'Move east',tide:'Rising water',shift:'Alternating danger',mist:'Reduced sight',prize:({8:'Gain armor',9:'Disable traps',11:'Gain 400 points',15:'Get an elixir'})[d.field.kind],fire:'Move away'};
+ const tips={hide:'Hide from pursuit',slide:'Slide to stop',jump:'Jump ahead',bounce:'Bounce ahead',fragile:'Cross only once',link:'Warp to its pair',heat:'Hot every third turn',dust:'Shorter sight',ward:'Clear blindness',wind:'Move east',tide:'Rising water',shift:'Alternating danger',mist:'Reduced sight',prize:({8:'Gain armor',9:'Disable traps',11:'Gain 400 points',15:'Get an elixir'})[d.field.kind],fire:'Burns every 3s · Move away'};
  if(d.field.edge||Object.values(d.field.trails).some(until=>until>=g.steps)||[...d.tileEffects.keys()].some(i=>hotTile(g,i)))types.add('fire');
  const attacks=new Set(d.enemies.filter(e=>!e.dead&&e.warning?.length).map(e=>attackKind(g,e)).filter(Boolean));
- const key=[...attacks,'/',...types,d.field.kind,!!g.practice,g.settings.hints].join('|');
+ const deep=d.visits?.includes(2),trap=d.traps.some(t=>t.revealed&&!t.triggered);
+ const key=[deep,trap,!!d.stamp&&!d.stamp.taken,...attacks,'/',...types,d.field.kind,!!g.practice,g.settings.hints].join('|');
  if(el._legend===key)return;
  el._legend=key;el.replaceChildren();
- const title=document.createElement('strong');title.textContent='Map Legends';el.append(title);
+ const title=document.createElement('strong');el.append(title);
+ function fold(collapsed){
+   el.setAttribute('aria-expanded',String(!collapsed));
+   el.setAttribute('aria-label',collapsed?'Show map legend':'Collapse map legend');
+   title.textContent='▾ Map Legends';
+   if(collapsed)title.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28" stroke="#342519" stroke-width="1.8" stroke-linejoin="round"><path fill="#ffdc89" d="M2 7l9-4 10 4 9-4v22l-9 4-10-4-9 4z"/><path fill="#efaa54" d="M11 3l10 4v22l-10-4z"/><path fill="none" stroke-dasharray="3 2" d="M5 23Q9 10 15 17T25 12"/><path stroke="#b53922" stroke-width="3" d="M22 9l6 6m0-6l-6 6"/></svg>';
+ }
+ fold(el.getAttribute('aria-expanded')==='false');
+ el.onclick=()=>fold(el.getAttribute('aria-expanded')==='true');
+ function iconRow(icon,text){
+   const line=document.createElement('span');line.append(icon,text);el.append(line);
+ }
+ iconRow(boardIcon('trail',g),'1 · Cracked');
+ iconRow(boardIcon('deep',g),'2 · Danger');
+ iconRow(boardIcon('collapse',g),'3 · Collapse');
+ if(trap)iconRow(boardIcon('spikes',g),'Trap');
+ if(d.stamp&&!d.stamp.taken)iconRow(boardIcon('jewel',g),'Jewel');
  for(const kind of attacks){
    const line=document.createElement('span');line.append(attackIcon(kind),attackStyles[kind][0]+' · Dodge');el.append(line);
  }
@@ -161,20 +171,20 @@ function updateHints(g){
    const line=document.createElement('span');
    line.append(legendIcon(type),tips[type]||tileStyles[type][1]);el.append(line);
  }
- el.hidden=g.practice||el.childElementCount===1||!g.settings.hints;
+ el.hidden=!g.settings.hints&&!inTrial(g);
 }
 function boardIcon(kind,g){
  const icon=document.createElement('canvas');icon.width=icon.height=84;icon.className='legend-art';icon.setAttribute('aria-hidden','true');
  const c=icon.getContext('2d');c.translate(42,42);c.lineJoin='round';
  const red=kind==='deep'||kind==='spikes';
- if(kind==='jewel'){
+ if(kind==='collapse'){c.fillStyle='#091926';c.beginPath();c.ellipse(0,0,32,23,0,0,7);c.fill();c.strokeStyle='#ffb24b';c.lineWidth=4;c.stroke()}else if(kind==='jewel'){
    c.fillStyle='#97551d';c.fillRect(-23,19,46,10);
    c.strokeStyle='#ffda54';c.lineWidth=5;
    for(const w of [24,10]){c.beginPath();c.ellipse(0,-3,w,25,0,0,7);c.stroke()}
    c.fillStyle=g.biome.accent;c.fill(new Path2D('M0 -21L10 -4L0 14L-10 -4Z'));
  }else{
    c.fillStyle=kind==='spikes'?'#742d22':'#c6ad7c';c.fillRect(-32,-28,64,56);
-   c.strokeStyle=red?'#ff3525':kind==='step'?'#72ffdf':'#846544';
+   c.strokeStyle=kind==='deep'?'#ffae17':red?'#ff3525':kind==='step'?'#72ffdf':'#846544';
    c.lineWidth=4;c.strokeRect(-32,-28,64,56);
    if(kind==='spikes'){
      for(const x of [-20,0,20]){
@@ -184,7 +194,7 @@ function boardIcon(kind,g){
    }else if(kind!=='step'){
      for(const line of red?deepCracks:trailCracks){
        c.beginPath();for(const [x,y] of line)c.lineTo(x*64,y*56);
-       c.strokeStyle=red?'#ce3915':'#473024';c.lineWidth=red?5:4;c.stroke();
+       c.strokeStyle=red?'#cc7200':'#473024';c.lineWidth=red?5:4;c.stroke();
        if(red){c.strokeStyle='#fff1aa';c.lineWidth=2;c.stroke()}
      }
    }
@@ -207,24 +217,24 @@ function renderLegend(g,list){
    const copy=document.createElement('span');copy.append(b,desc);p.append(copy);list.append(p);
  }
  heading('On this island');
- if(events[f.kind])row(...events[f.kind],undefined,padTypes[f.kind]||null);
+ if(events[f.kind]&&(f.kind||d.stamp))row(...events[f.kind],undefined,padTypes[f.kind]||null);
  for(const type of new Set(islandTiles(g).values())){
    if(!tileStyles[type]||type===padTypes[f.kind])continue;
    const [color,label,desc]=tileStyles[type];row(label,desc,color,type);
  }
- row('Portal',bossAlive(d)?'Beat the boss to open the portal.':'Reach the turquoise light to finish.','#43d9da','portal');
- row('Jewel','Collect it for a compass and 200 points.','#ffbd32',boardIcon('jewel',g));
- row('Spikes','Go around or use a Trap Kit from beside them.','#fc7645',boardIcon('spikes',g));
+ row('Portal',portalLocked(d)?'Beat the boss to open the portal.':'Reach the turquoise light to finish.','#43d9da','portal');
+ if(d.stamp&&!d.stamp.taken)row('Jewel','Collect it for a compass and 200 points.','#ffbd32',boardIcon('jewel',g));
+ if(d.traps.length)row('Spikes','Go around or use a Trap Kit from beside them.','#fc7645',boardIcon('spikes',g));
  heading('Ailments');
  row('Poison','When the counter reaches zero you lose half a heart. Use a Purify Vial before the next turn.',undefined,gearIconNode('antidote'));
  row('Curse','Your sight shrinks for the turns shown by your hearts. A Purify Vial clears both effects and protects you for three turns.');
  heading('Your next move');
  row('Mint edge','You can step to a neighbouring tile.','#72e8d0',boardIcon('step',g));
  row('Light crack','One safe return. The starting tile counts.',undefined,boardIcon('trail',g));
- row('Red edge and glowing cracks','Go around this tile. Your next step here breaks it.','#ff3640',boardIcon('deep',g));
+ row('Amber glow and two pips','Go around this tile. Your next step here breaks it.','#ff3640',boardIcon('deep',g));
  row('Red sparks','Hot ground. Move clear.','#ff4425','fire');
  for(const kind of new Set(d.enemies.filter(e=>!e.dead).map(e=>attackKind(g,e)).filter(Boolean))){
-   row(attackStyles[kind][0],'Leave the red tiles before the guardian acts again.',undefined,attackIcon(kind));
+   row(attackStyles[kind][0],'Leave the striped tiles before the guardian acts again.',undefined,attackIcon(kind));
  }
  if(g.routeOn)row('Dotted line','Your compass route. Watch for guardians.');
  if(g.daily)row('Ghost','Your best daily route.');
@@ -284,6 +294,10 @@ function warnAttack(ctx,g,project,e,time){
    ctx.strokeStyle='#a30b23';ctx.lineWidth=4;ctx.stroke();
    ctx.strokeStyle='#ff4937';ctx.lineWidth=2;ctx.stroke();
    ctx.clip();
+   ctx.strokeStyle='#ff473b';ctx.lineWidth=r*.23;
+   ctx.beginPath();
+   for(let k=-2;k<=2;k++){ctx.moveTo(cx+(k*.58-1)*r,cy+r);ctx.lineTo(cx+(k*.58+1)*r,cy-r)}
+   ctx.stroke();
    const angle=moving?Math.atan2(cy-origin[1],cx-origin[0])-Math.PI/2:0;
    // Keep all animated strokes clipped to the threatened tile.
    const u=(time*2.4+1-(j*.13)%1)%1;

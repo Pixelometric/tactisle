@@ -180,9 +180,7 @@ function treasure(view,t,g){
 }
 
 // One special cache per island keeps bonus supplies scarce.
-function stockRelics(d){
-  for(const t of d.items)if(t.type==='chest'){
-    const options=[
+const chestTypes=[
       ['gold','Golden coffer','#e79920','Choose a supply.'],
       ['curse','Thorn coffer','#883b76','Optional trade · one heart for two supplies.'],
       ['wood','Birch chest','#aa582c','Contains a Purify Vial.'],
@@ -190,16 +188,20 @@ function stockRelics(d){
       ['relic','Ancient chest','#337769','A ward against poison and curses for this island.'],
       ['journal','Lost sketchbook','#9b4e76','Collect a new illustration for your journal.']
     ];
-    const [choice,name,lacquer,desc]=options[Math.floor(roll('loot')*options.length)];
-    t.data={...ITEMS.chest,choice,name,lacquer,desc};
-  }
-  const choices=[
+const bonusChests=[
     ['Sunberry coffer','health','#ce3852'],
     ['Tidekeeper vault','shield','#1465ae'],
     ['Nightbloom trove','multiplier','#863aa8'],
     ['Mosswood cache','repair','#508550'],
     ['Firecracker box','bomb','#c5521c']
   ];
+function stockRelics(d){
+  for(const t of d.items)if(t.type==='chest'){
+    const options=chestTypes;
+    const [choice,name,lacquer,desc]=options[Math.floor(roll('loot')*options.length)];
+    t.data={...ITEMS.chest,choice,name,lacquer,desc};
+  }
+  const choices=bonusChests;
   const [name,extra,lacquer]=choices[Math.floor(roll('loot')*choices.length)];
   // Prefer a detour so players decide whether to spend turns on the reward.
   const optional=d.items.filter(t=>!d.passage.has(t.y*d.width+t.x));

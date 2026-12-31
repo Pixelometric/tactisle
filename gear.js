@@ -18,7 +18,7 @@ function unavailable(g,key){
   if(key==='shield'&&g.shieldHits>=2)return 'Armor full';
   if(key==='scanner'&&g.routeOn)return 'Already guiding this island';
   if(key==='health'&&g.hp>=g.maxHp)return 'Health full';
-  if(key==='antidote'&&g.hp>=g.maxHp&&!g.poisonTurns&&!g.blindTurns)return 'No ailment';
+  if(key==='antidote'&&g.hp>=g.maxHp&&!g.poisonTurns&&!g.blindTurns&&!g.dungeon.field.burn)return 'No ailment';
   if(key==='kit'&&!g.nearbyTrap())return 'Stand beside a trap';
   if(key==='bomb'&&!g.dungeon.enemies.some(t=>!t.triggered&&!t.dead&&Math.max(Math.abs(t.x-g.playerX),Math.abs(t.y-g.playerY))<=1))return 'No nearby targets';
   return '';
@@ -40,6 +40,8 @@ function drawPack(g){
   packDetails(g);const grid=g.modalInventoryList;
   const info=document.getElementById('pack-inspect');
   const use=document.getElementById('pack-use');
+  const clock=document.getElementById('pack-clock');
+  if(clock){clock.hidden=!!g.practice;clock.textContent=g.formatTime(g.elapsedTime);clock.title='Run time · Opening the pack does not pause a Sprint'}
   document.getElementById('pack-count').textContent=total+' / '+capacity(g)+' supplies';
   const ghost=document.getElementById('ghost-step');
   ghost.hidden=!g.perks.includes('Ghost step')||g.dungeon?.field?.ghostUsed;
@@ -54,7 +56,7 @@ function drawPack(g){
   grid.innerHTML=held.map(k=>button(k,false)).join('');
   function select(key){
     g.packSelection=key;
-    const item=ITEMS[key],reason=unavailable(g,key)||(g.practice&&lessons[g.practice.index][0]!==({health:'heal',scanner:'path',kit:'disarm'})[key]?'Finish PiP’s current step first':'');
+    const item=ITEMS[key],reason=unavailable(g,key)||(g.practice&&!roaming(g)&&lessons[g.practice.index][0]!==({health:'heal',scanner:'path',kit:'disarm',antidote:'antidote',bomb:'bomb',repair:'repair',warp:'warp'})[key]?'Finish PiP’s current step first':'');
     for(const tile of grid.children)tile.setAttribute('aria-pressed',tile.dataset.item===key);
     info.innerHTML=gearIcon(key)+'<div><h3>'+item.name+'</h3><p>'+item.desc+'</p></div>';
     use.disabled=!!reason;

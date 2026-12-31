@@ -33,24 +33,39 @@ function expeditionUI(game){
   const map=el('route-map');
   game.homeStats=()=>{
     el('resume').hidden=!game.pausedRun;
-    el('paused-info').textContent=(game.mode==='sprint'?'Sprint · clock running':'Endless')+' · Island '+game.level;
+    el('paused-info').textContent=(game.mode==='sprint'?(game.dungeon.timing?'Sprint · clock running':'Sprint · planning'):'Endless')+' · Island '+game.level;
   };
   game.homeStats();
   const climates=['forest','cave','desert','tundra','magma'];
   const filter=el('rank-zone');
   filter.innerHTML='<option value="">All biomes</option>'+climates.map(k=>'<option value="'+k+'">'+lands[k]+'</option>').join('');
   el("rank-mode").onchange=filter.onchange=()=>game.renderLeaderboardTable();
-  el('biomes').innerHTML=[...climates,'random'].map(k=>
-    '<button data-zone="'+k+'">'+enamel(k==='tundra'?'endless':k)+'<b>'+(lands[k]||'Random')+'</b></button>').join('');
-  const race=el('race-mode');
-  race.onchange=()=>el('course-details').textContent=race.value==='daily'?'Same islands per biome today · local ranking · '+today():'Fresh islands every attempt';
-  el('map-open').onclick=()=>{race.onchange();map.showModal()};
+  el('biomes').innerHTML=[...climates,'random'].map(sprintCard).join('');
+  const deck=el('biomes');
+  [...deck.children].forEach((card,i)=>{
+    card.style.setProperty('--scene',i===5?'50%':(6+i)*10+'%');
+    card.insertAdjacentHTML('beforeend','<span class="sail">Start Sprint ›</span>');
+  });
+  let currentZone='forest';
+  function showBest(){
+    const records=sprintPoints(game);
+    const best=currentZone==='random'
+      ?climates.reduce((a,b)=>(records[b]??-1)>(records[a]??-1)?b:a)
+      :currentZone;
+    const score=records[best];
+    const fast=game.leaderboard.filter(r=>r.ms>0&&(currentZone==='random'||r.biome===currentZone)).sort((a,b)=>a.ms-b.ms)[0];
+    const suffix=k=>currentZone==='random'?' ('+lands[k]+')':'';
+    el('course-details').textContent='★ Best score · '+(score==null?'—':score.toLocaleString()+suffix(best))+'\n◷ Fastest · '+(fast?raceTime(fast.ms)+suffix(fast.biome):'—');
+  }
+  const picker=scrollCards(deck,'biome',0,i=>{currentZone=deck.children[i].dataset.zone;showBest()});
+
+  el('map-open').onclick=()=>{showBest();map.showModal();picker.focus()};
   el('map-close').onclick=()=>map.close();
   el('biomes').onclick=e=>{
     const zone=e.target.closest('button')?.dataset.zone;
     if(!zone)return;
     map.close();
-    game.chooseMode('sprint',zone==='random'?climates[Math.floor(Math.random()*climates.length)]:zone,race.value==='daily');
+    game.chooseMode('sprint',zone==='random'?climates[Math.floor(Math.random()*climates.length)]:zone,false);
   };
   el('pause-home').onclick=()=>{
     if(game.practice)return leavePractice(game);
@@ -124,8 +139,8 @@ function setupGuide(el,game){
   };
   const pages={
     Travel:[
-      ['step','One tile per turn','Tap a neighbor or use WASD. Space waits.'],
-      ['crack','Watch the cracks','The start counts. Glowing cracks warn of collapse on the next step.'],
+      ['step','One tile per turn','Tap a nearby tile or use WASD or arrow keys. Press Space to wait.'],
+      ['crack','Watch the cracks','Your start counts. Two dots mean danger. A third visit breaks the tile.'],
       ['portal','Find the portal','Cross 5 islands to heal one heart.'],
       ['view','Look around','Drag to turn, scroll to zoom. Z follows, V looks down.']
     ],
@@ -139,33 +154,126 @@ function setupGuide(el,game){
       ['shield','Brace & shove','Wait to block half a heart. Strike next to push.'],
       ['blade','Flank','Strike from behind or above for double damage.'],
       ['spikes','Red sparks','Avoid flaring tiles. Push guardians onto traps.'],
-      ['view','Boss armor','Two sword hits take a heart. A shove onto a crack or trap takes one right away.']
+      ['shield','Boss armor','Two sword hits take a heart. A shove onto a crack or trap takes one right away.']
     ],
     Pack:Object.keys(gearArt).map(k=>[k,ITEMS[k].name,ITEMS[k].desc]),
     Rewards:[
-      ['bag','Empty pack','Choose Keep before crossing. Press I to use supplies.'],
+      ['bag','Pack supplies','Choose Keep before crossing. Press I to use supplies.'],
       ['jewel','Golden jewel','Earn 200 points and choose whether to keep a compass.'],
       ['scanner','Plan a route','Press 3 to trace a path. Enemies can still move.'],
-      ['cup','Race the clock','Finish 10 Sprint islands. Menus count toward your time.']
+      ['cup','Race the clock','Your first step starts each island’s timer. Opening a menu won’t pause it.']
     ]
   };
   Object.assign(glyphs,drawings);
   const tabs=el('guide-tabs'),panel=el('guide-scenes');
-  tabs.innerHTML=[...Object.keys(pages),'Map Legends'].map(name=>'<button>'+name+'</button>').join('');
-  function show(name){
-    for(const tab of Array.from(tabs.children))tab.setAttribute('aria-pressed',tab.textContent===name);
-    if(game.liveUI && panel.childElementCount)popIn(game,panel);
-    panel.scrollTop=0;
-    panel.classList.toggle('inline-legends',name==='Map Legends');
-    if(name==='Map Legends')return renderLegend(game,panel);
-    if(name==='Pack'&&!pages.Pack.length)return;
-    panel.innerHTML=pages[name].map(([icon,title,caption])=>{
-      const art=drawings[icon]?'<svg aria-hidden="true" viewBox="0 0 64 64" stroke="#493829" stroke-width="3" stroke-linejoin="round">'+drawings[icon]+'</svg>':gearArt[icon]?gearIcon(icon):enamel(icon);
-      return '<figure>'+art+'<figcaption><b>'+title+'</b>'+caption+'</figcaption></figure>';
-    }).join('');
+  const categories={
+    'Getting started':pages.Travel,'Combat':[...pages.Survival,...pages.Tactics],
+    'Supplies':pages.Pack,'Scoring & rewards':[...pages.Rewards,['cup','Stars','Finish at the target for three stars, up to two turns late for two, or up to four late for one. Each star adds 50 points.']],
+    'Tiles & terrain':Object.entries(tileStyles).map(([key,[,title,text]])=>[()=>legendIcon(key),title,text]),
+    'Traps':Object.values(TRAPS).map(t=>['spikes',t.name,(t.damage===20?'Lose one heart. ':'Lose half a heart. ')+({curse:'Sight shrinks for eight turns.',poison:'Poison threatens another half heart.',teleport:'The rift relocates you.'}[t.id]||'Use a Trap Kit from beside it.')]),
+    'Chests & sketches':[...chestTypes.map(([,name,,desc])=>['chest',name,desc]),...bonusChests.map(([name,key])=>['chest',name,'350 points, a Trap Kit and '+ITEMS[key].name+'.'])],
+    'Island events':events.map(([title,line])=>['portal',title,line]),
+    'Blessings':Object.entries(blessings).map(([name,line])=>[blessingIcons[name]||'shield',name,line]),
+    'Status effects':[['antidote','Poison','Lose half a heart when the counter reaches zero. Use a vial first.'],['antidote','Curse','Only nearby tiles stay visible. A vial restores your sight.'],['shield','Braced','Wait to block half a heart. Strike next to shove.'],['multiplier','Double points','Movement and attacks earn twice the points for the turns shown.'],['antidote','Burning','Move away or use a vial before the next three-second burn.'],['shield','Protected','A vial blocks new curses and poison for three turns.']],
+    'Attack warnings':Object.entries(attackStyles).map(([key,[title]])=>[()=>attackIcon(key),title,enemyTips[key]||habitats[key]?.[5]||'Step clear of the stripes before the next attack.']),
+    'Guardians':bestiary.map(([type,name])=>[()=>enemyIcon(name,type),name,enemyTips[type]]),
+    'Biomes & bosses':Object.entries(habitats).flatMap(([key,[boss,type,foe,tile,line,move]])=>[[key==='tundra'?'endless':key,lands[key],tile+' · '+line],[()=>enemyIcon(foe,type),foe,enemyTips[type]],[()=>enemyIcon(boss,'boss-'+key),boss,move]]),
+    'Region guardians':REGIONS.map((r,i)=>{const type=guardianFor(r,0).family;return [()=>enemyIcon(r.guardian,type),r.guardian,r.name+' · '+enemyTips[type]]}),
+    'Landmarks':[...new Set([...Object.values(sights),'Juniper camp','Lotus spring','Blossom tree','Fruit market','Garden bench'])].map(name=>{
+      const hosts=REGIONS.filter(r=>r.landmark===name).slice(0,3).map(r=>r.name);
+      return ['pip',name,(hosts.length?'Look near '+hosts.join(', ')+'. ':'')+'Tap to hear PiP’s advice. Walk around the scenery.'];
+    }),
+    'Collectibles':[['jewel','Region jewels','Find a jewel in each of the 100 regions. Revisit a region to collect a missed jewel.'],['chest','Explorer sketches','Each Lost Sketchbook reveals one of eight illustrations in Profile.'],['medal','Outfits','Open Profile and choose Outfit. Every four achievements unlock another look until you have all four.'],['cup','Podium frames','A top-three rank gives your portrait a frame when you view the board. A dashed frame marks today’s result.']],
+    'Map Legends':[]
+  };
+  const icons=['guide','blade','bag','scoreStar','crack','spikes','chest','sprint','shield','antidote','bomb','horn','forest','wing','cave','medal','portal'];
+  const nav=document.createElement('nav');nav.id='guide-pages';panel.after(nav);
+  const tooltip=document.createElement('span');tooltip.id='topic-tooltip';tooltip.hidden=true;el('guide-top').append(tooltip);
+  for(const [i,key] of Object.keys(categories).entries()){
+    const icon=icons[i],b=document.createElement('button');
+    b.setAttribute('aria-label',key);b.dataset.topic=key;
+    b.innerHTML=(drawings[icon]?'<svg viewBox="0 0 64 64" stroke="#493829" stroke-width="3">'+drawings[icon]+'</svg>':gearArt[icon]?gearIcon(icon):glyphs[icon]?enamel(icon):enemyIcon('',icon).outerHTML)+'<span>'+key+'</span>';
+    b.onclick=()=>{tooltip.hidden=true;show(key)};
+    b.onmouseenter=b.onfocus=()=>{
+      tooltip.textContent=key;tooltip.hidden=false;
+      const r=b.getBoundingClientRect();
+      tooltip.style.left=Math.max(85,Math.min(innerWidth-85,r.x+r.width/2))+'px';
+      tooltip.style.top=r.bottom+4+'px';
+    };
+    b.onmouseleave=b.onblur=()=>tooltip.hidden=true;
+    tabs.append(b);
   }
-  tabs.onclick=e=>{if(e.target.tagName==='BUTTON')show(e.target.textContent)};
+  tabs.onscroll=()=>tooltip.hidden=true;
+  tabs.onwheel=e=>{
+    if(tabs.scrollWidth>tabs.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){
+     e.preventDefault();tabs.scrollLeft+=e.deltaY;
+    }
+  };
+  let cards=[],offset=0;
+  function turn(delta){
+    const count=innerHeight<500?(innerWidth>=720?2:1):innerWidth<600?(innerHeight<700?2:3):innerHeight>=870?6:innerHeight>=670?4:2;
+    const total=Math.max(1,Math.ceil(cards.length/count));
+    offset=(Math.min(total-1,Math.floor(offset/count))+delta+total)%total*count;
+    panel.replaceChildren(...cards.slice(offset,offset+count));
+    panel.style.setProperty('--guide-columns',count===1||innerWidth<600?1:2);
+    nav.querySelector('output').textContent=(offset/count+1)+' / '+total;
+    nav.firstChild.disabled=nav.lastChild.disabled=total===1;
+    if(game.liveUI&&delta)popIn(game,panel);
+  }
+  function show(name){
+    if(name==='Travel')name='Getting started';
+    offset=0;
+    for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.topic===name));
+    const active=tabs.querySelector('[aria-pressed=true]');
+    if(active)tabs.scrollLeft=active.offsetLeft-(tabs.clientWidth-active.offsetWidth)/2;
+
+    panel.classList.toggle('inline-legends',name==='Map Legends');
+    if(name==='Map Legends'){
+      renderLegend(game,panel);cards=[...panel.querySelectorAll('p')];
+    }else cards=categories[name].map(([icon,title,caption],i)=>{
+      const card=document.createElement('figure');
+      card.innerHTML='<span class="guide-art" style="--scene:'+((6+i%5)*10)+'%"></span><figcaption><b></b></figcaption>';
+      if(typeof icon==='function')card.firstChild.append(icon());
+      else card.firstChild.innerHTML=drawings[icon]?'<svg aria-hidden="true" viewBox="0 0 64 64" stroke="#493829" stroke-width="3">'+drawings[icon]+'</svg>':gearArt[icon]?gearIcon(icon):enamel(icon);
+      card.querySelector('b').textContent=title;card.lastChild.append(caption||'Move beside this guardian to strike.');
+      return card;
+    });
+    turn(0);
+  }
+  pageControls(panel,nav,turn);
+
+  window.addEventListener('resize',()=>turn(0));
   game.showGuideTopic=show;
   show('Travel');
 }
 
+// Sprint times are pruned to 20 per course. Keep the best points independently.
+function sprintPoints(game,completed=false){
+ const scores={};
+ function add(zone,score){
+   if(Object.prototype.hasOwnProperty.call(habitats,zone)&&Number.isFinite(score))scores[zone]=Math.max(scores[zone]??0,score);
+ }
+ try{
+   for(const [zone,score] of Object.entries(JSON.parse(localStorage.getItem('ti.sprintPoints')||'{}')))add(zone,score);
+ }catch{}
+ for(const run of game.leaderboard||[])add(run.biome,run.score);
+ if(completed){
+   add(game.climate,game.score);
+   try{localStorage.setItem('ti.sprintPoints',JSON.stringify(scores))}catch{}
+ }
+ return scores;
+}
+function sprintCard(k){
+ const tags={forest:'Gentle',cave:'Tricky',desert:'Brisk',tundra:'Tricky',magma:'Hard'};
+ if(k==='random')return '<button data-zone="random"><span class="art">'+enamel('random')+'<em>Surprise</em></span><span class="detail"><b>Random</b>Let PiP pick one of the five landscapes. Stay in that biome for all ten islands.</span></button>';
+ const [boss,,foe,tile,line,move,color]=habitats[k];
+ const art={
+ forest:'<path d="M20 30 6 14l19 6m19 10 14-16-19 6" fill="#589d62"/><ellipse cx="32" cy="36" rx="22" ry="19"/><path fill="ivory" d="M19 49Q6 50 7 35l12 7m26 7q13 1 12-14l-12 7"/><ellipse fill="#edab88" cx="32" cy="44" rx="12" ry="8"/><path d="M28 42v4m8-4v4"/>',
+ desert:'<path d="M30 47 9 39 2 13l19 10L31 6l13 17 18-10-7 26-21 8" /><path fill="ivory" d="M14 28 31 15l19 13-7 20-11 7-12-7Z"/><path fill="orange" d="m23 39 9-5 9 5-9 14Z"/>',
+ cave:'<path d="M9 38 5 18l13 5L23 6l9 9 9-9 6 17 12-5-4 20Z"/><path fill="#456878" d="M9 28 32 17l23 11-6 19-17 12-17-12Z"/><path d="M32 17v40L20 43Zm0 40 12-14-12-26Z"/>',
+ magma:'<path d="M28 58Q-2 41 14 19L30 6l20 10Q68 39 36 58Z"/><path fill="#efe5ff" d="m17 31 15-10 15 10-6 15H23Z"/><path fill="none" stroke="#ba284d" d="M32 44v10l-5 4m5-4 5 4"/>',
+ tundra:'<path d="M16 45 3 38 1 21l8 7 3-12 8 12-3 9 15 3 15-3-3-9 8-12 3 12 8-7-2 17-13 7Z"/><ellipse cx="32" cy="40" rx="19" ry="14"/><path d="m18 46-9 6m37-6 9 6M18 50l-4 7m32-7 4 7"/>'
+ }[k];
+ const portrait='<svg viewBox="0 0 64 64" role="img" aria-label="'+boss+'" stroke="#183442" stroke-width="2.5" stroke-linejoin="round" fill="'+color+'">'+art+'<g fill="#ffe89b"><circle cx="23" cy="32" r="4"/><circle cx="41" cy="32" r="4"/></g><path d="m18 26 10 4m18-4-10 4"/></svg>';
+ return '<button data-zone="'+k+'"><span class="art">'+enamel(k==='tundra'?'endless':k)+'<em>'+tags[k]+'</em>'+portrait+'</span><span class="detail"><b>'+lands[k]+'</b><strong>'+tile+'</strong> · '+line+'<small>'+foe+' & roaming guardians<br>Boss · '+boss+'<br>'+move+'</small></span></button>';
+}

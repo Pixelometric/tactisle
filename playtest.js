@@ -1,18 +1,3 @@
-function quickLesson(g){
- const p=g.practice,i=p.index;
- const rows=[
- ['Find Explorer','I’m PiP. Your starting tile counts as visit one. Reach the turquoise portal.','Step left with A, ← or a tap.',[1,5]],
- ['One safe return','See the crack? You can return just once. Waiting adds no visit.','Step right with D, → or a tap.',[2,5]],
- ['Third visit breaks it','You’re safe on visit two. Leave and come back again and the ground collapses, even at full health.','Move up ↑ onto the clear tile.',[2,4]],
- ['Protect your hearts','You start with five hearts. At zero, the run ends. One guardian can respond each turn.','Move up ↑ again. Avoid red attack tiles.',[2,3]],
- ['Reach the portal','Follow the turquoise light. On boss islands, defeat the beast first.','Move to start Endless, or choose Home for more practice.']
- ];
- const [title,line,task,target]=rows[i],el=rankEl;
- p.tile=target||null;el('coach-name').textContent='PiP / '+(i+1)+' of 5';
- el('coach-title').textContent=title;el('coach-line').textContent=line;el('coach-task').textContent=task;
- el('coach-task').hidden=false;el('coach-play').hidden=i!==4;el('coach-play').textContent=i===4?'Play Endless':'Next';
- el('coach-exit').textContent=i===4?'Home':'Skip';if(i===4)remember('completed');
-}
 function transition(g,label,fn){
  if(!globalThis.location||!g.liveUI)return fn();
  if(g.loading)return;

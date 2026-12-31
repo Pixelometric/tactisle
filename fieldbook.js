@@ -1,7 +1,3 @@
-function startHint(g){
- g.dungeon.startHint=false;remember('startHint');
- g.showToast("You've already stood here once. You can come back one more time.",'#72e8d0');
-}
 function installPatch(g){
  const lesson=document.getElementById('lesson');
  new ResizeObserver(()=>document.documentElement.style.setProperty('--lesson-height',lesson.offsetHeight+'px')).observe(lesson);
@@ -60,13 +56,34 @@ function breaksOnEntry(g,i){
  const d=g.dungeon;
  return d.visits[i]===2&&!g.collapse&&(!g.perks.includes('Lightfoot')||g.retraced)&&
    !sealed(d,i)&&!d.enemies.some(e=>!e.dead&&indexOfTile(d,e)===i)&&
-   !(indexOfTile(d,d.portalPos)===i&&bossAlive(d));
+   !(indexOfTile(d,d.portalPos)===i&&portalLocked(d));
 }
 function paintKey(ctx,g,project,inWorld){
  if(g.liveUI)placeKitButtons(g,project);
  const d=g.dungeon,n=d.width,f=d.field,now=performance.now();
  if(!f)return;
  const pulse=g.settings.reduce?0:Math.sin(now*.007);
+ if(!g.collapse&&!g.settings.reduce){
+   // Project each ember from a seam so it rises vertically even during camera rotation.
+   ctx.save();
+   for(let i=0;i<d.visits.length;i++){
+     if(!d.visits[i])continue;
+     const x=i%n,z=Math.floor(i/n),deep=d.visits[i]>1;
+     const angle=((x*7+z*3+x*z)%4)*Math.PI/2,c=Math.cos(angle),s=Math.sin(angle);
+     const seams=deep?deepCracks:trailCracks;
+     const count=(deep?4:2)/(g.settings.quality==='Low'?2:1);
+     for(let j=0;j<count;j++){
+       const phase=(now*.00086+i*.271+j/count)%1;
+       const branch=seams[(i+j*5)%seams.length];
+       const [a,b]=branch[(i+j)%(branch.length-1)];
+       const [u,v]=project(x+a*c+b*s,.04+phase*.32,z+b*c-a*s,ground(d,x,z));
+       ctx.globalAlpha=.855*Math.sin(Math.PI*phase);
+       ctx.fillStyle=phase<.45?'#ffbd59':'#ff8b20';
+       ctx.beginPath();ctx.ellipse(u+Math.sin(phase*6+i)*1.4,v,1.1,2.2-phase,0,0,Math.PI*2);ctx.fill();
+     }
+   }
+   ctx.restore();
+ }
  const tags=[];
  const tSec=g.settings.reduce?0:now*.001;
  function shimmer(x,y,r,color,seed){
@@ -101,7 +118,7 @@ function paintKey(ctx,g,project,inWorld){
    shimmer(x,y,r,color,t.x*.37+t.y*.23);
  }
  const at=t=>indexOfTile(d,t),portal=d.portalPos;
- halo(portal,'#53fff6',inWorld?34+3*pulse:42+4*pulse);if(bossAlive(d))badge(at(portal),'LOCK','#78f8ff',.66);
+ halo(portal,'#53fff6',inWorld?34+3*pulse:42+4*pulse);if(portalLocked(d))badge(at(portal),'LOCK','#78f8ff',.66);
  for(const t of d.items)if(!t.collected&&(t.revealed||distance(t,heroPoint(g))<=2)){
    halo(t,'#ffbd35',18);badge(at(t),'Item','#ffd336',.58);
  }
@@ -158,7 +175,7 @@ function updateFloorLight(view,g,now){
  ctx.clearRect(0,0,canvas.width,canvas.height);
  if(!d.field)return true;
  const project=(x,h,z)=>[(x+.5)*size,(z+.5)*size];
- const t=g.settings.reduce?0:now*.001,pulse=Math.sin(t*7);
+ const t=g.settings.reduce?0:now*.001;
  tileFX(ctx,g,project);
  function aura(x,z,color,boss=false){
    const [a,b]=project(x,0,z),r=size*(boss?.65:.48);
@@ -172,25 +189,50 @@ function updateFloorLight(view,g,now){
  }
  if(!g.collapse)aura(g.renderPlayerX,g.renderPlayerY,'#ffdf62');
  for(const e of d.enemies)if(!e.dead)aura(e.renderX??e.x,e.renderY??e.y,enemyLight(e)[1],e.boss);
- const here=at(heroPoint(g));
  // Project the warning onto the tile so it follows rotation and zoom.
  if(!g.collapse){
-   for(const i of [here-1,here+1,here-n,here+n]){
-     if(!breaksOnEntry(g,i))continue;
+   for(let i=0;i<d.visits.length;i++){
+     if(!d.visits[i])continue;
+     const deep=d.visits[i]>=2;
+     const heat=g.settings.reduce?.5:.5-.5*Math.cos(Math.PI*t);
+     ctx.save();ctx.translate(...project(i%n,0,Math.floor(i/n)));
+     if(deep){
+       // Cast a warm shadow inward from the frame without widening the seams.
+       ctx.save();
+       ctx.beginPath();ctx.rect(-size*.44,-size*.44,size*.88,size*.88);ctx.clip();
+       ctx.shadowColor='rgba(104,35,5,'+(.68+.22*heat)+')';
+       ctx.shadowBlur=size*.17;
+       ctx.strokeStyle='#632707';ctx.lineWidth=size*.2;
+       ctx.strokeRect(-size*.545,-size*.545,size*1.09,size*1.09);
+       ctx.restore();
+     }
+     ctx.shadowColor='#ffab48';
+     ctx.shadowBlur=size*.14;
+     ctx.strokeStyle=deep?'#ff982cda':'#ffbe72da';
+     const frameWidth=size*.033;
+     ctx.lineWidth=frameWidth;
+     ctx.strokeRect(-size*.44,-size*.44,size*.88,size*.88);
+     for(const dx of deep?[-.21,-.13]:[-.21]){
+       ctx.beginPath();ctx.arc(size*dx,size*.44,frameWidth/2,0,Math.PI*2);
+       ctx.shadowBlur=0;
+       ctx.fillStyle='#fff1bddd';ctx.fill();
+     }
+     ctx.restore();
+     if(deep&&!breaksOnEntry(g,i))continue;
      const x=i%n,y=Math.floor(i/n);
      const angle=((x*7+y*3+x*y)%4)*Math.PI/2;
      const c=Math.cos(angle),s=Math.sin(angle);
      const point=(a,b)=>project(x+a*c+b*s,0,y+b*c-a*s);
      const origin=point(0,0),edge=point(.5,0);
      const scale=Math.max(.7,Math.min(3,Math.hypot(edge[0]-origin[0],edge[1]-origin[1])/23));
-     const tint=({forest:'#ff9345',desert:'#ffba48',magma:'#ff5022',cave:'#cd83ff',tundra:'#62eaff'})[g.biome.climate]||'#ff8342';
      ctx.save();ctx.beginPath();ctx.lineJoin=ctx.lineCap='round';
-     for(const branch of deepCracks){
+     for(const branch of deep?deepCracks:trailCracks){
        branch.forEach(([a,b],j)=>j?ctx.lineTo(...point(a,b)):ctx.moveTo(...point(a,b)));
      }
-     ctx.shadowColor=tint;ctx.shadowBlur=5*scale;
-     ctx.strokeStyle=tint;ctx.lineWidth=2.2*scale;ctx.globalAlpha=.66+.10*pulse;ctx.stroke();
-     ctx.shadowBlur=0;ctx.strokeStyle='#fff3cd';ctx.lineWidth=.75*scale;ctx.globalAlpha=.73;ctx.stroke();ctx.restore();
+     ctx.shadowColor='rgba(255,115,12,'+(.38+.55*heat)+')';
+     ctx.shadowBlur=(1.5+2.5*heat)*scale;
+     ctx.strokeStyle='rgba(255,'+Math.round(105+80*heat)+',32,.85)';
+     ctx.lineWidth=1.25*scale;ctx.stroke();ctx.restore();
    }
  }
  return true;
