@@ -14,8 +14,8 @@ const blessings={
 const capacity=g=>g.perks.includes('Lucky pocket')?8:6;
 const weight=g=>Object.values(g.inventory).reduce((a,b)=>a+b,0);
 function offerSupply(g,key){
-  if(!g.practice&&g.inventory[key]<3){g.pending.push({kind:'swap',key});return false}
-  introduce(g,key);
+  if((!g.practice||roaming(g))&&g.inventory[key]<3){g.pending.push({kind:'swap',key});return false}
+  
   if(weight(g)<capacity(g)&&g.inventory[key]<3){
     g.inventory[key]++;
     return true;
@@ -29,7 +29,7 @@ function milestone(g){
   if(g.mode!=='endless')return;
   if(g.level%3===0&&g.perks.includes('Pathfinder'))offerSupply(g,'scanner');
   if(!g.harmed&&g.perks.includes('Safe harbor'))g.shieldHits=Math.min(2,g.shieldHits+1);
-  if(g.level%5)return;
+  if(g.level<7||g.level%5&&g.level!==7)return;
   const options=Object.keys(blessings).filter(k=>!g.perks.includes(k)&&!(k==='Second chance'&&g.revived));
   shuffle(options,()=>draw(g.rng,'perks'));
   if(options.length)g.pending.push({kind:'perk',options:options.slice(0,3)});
@@ -39,7 +39,7 @@ function milestone(g){
 
 // Choices live only on this island. Turning, walking and using the belt remain available.
 function rewards(g,redraw=false){
- if(!g.liveUI||g.practice||g.state!=='IN_GAME'||g.turn)return;
+ if(!g.liveUI||(g.practice&&!roaming(g))||g.state!=='IN_GAME'||g.turn)return;
  const el=rankEl('loot'),task=g.pending[0];
  if(!task){el.hidden=true;g.lootTask=null;drainNotes(g);return}
  if(g.lootTask===task&&!redraw&&g.offerCount===g.pending.length&&g.offerWeight===weight(g))return;
@@ -85,7 +85,7 @@ function rewards(g,redraw=false){
      g.inventory[drop]--;
    }
    accept(()=>{
-     g.inventory[task.key]++;remember('item.'+task.key);
+     g.inventory[task.key]++;if(!g.practice)remember('item.'+task.key);
      g.sound.play('item');g.showToast('Kept '+item.name);
    });
  }
@@ -105,7 +105,7 @@ function warpChoices(g,free=false){
  const d=g.dungeon,options=[];
  for(let y=1;y<d.height-1;y++)for(let x=1;x<d.width-1;x++){
    const t={x,y},i=y*d.width+x;
-   if(distance(heroPoint(g),t)>(free?2:4)||!g.safeLanding(x,y)||hotTile(g,i)||d.enemies.some(e=>!e.dead&&e.warning?.includes(i)))continue;
+   if(distance(heroPoint(g),t)>(g.blindTurns?1:free?2:4)||!g.safeLanding(x,y)||hotTile(g,i)||d.enemies.some(e=>!e.dead&&e.warning?.includes(i)))continue;
    if([d.stamp,...d.items].some(p=>p&&p.x===x&&p.y===y)||d.field.special?.some(t=>t.i===i)||d.field.pads.includes(i)||d.field.weather.includes(i))continue;
    options.push(t);
  }
@@ -122,6 +122,7 @@ function repairChoices(g){
 function aimAt(g,key,options,free){
  cancelLanding(g);
  if(!options.length)return g.showToast(key==='warp'?'No clear landing nearby':'Stand on or beside a deep crack first.');
+ if(g.practice&&!roaming(g))options=options.filter(t=>key==='repair'||t.x===6&&t.y===3);
  g.targeting={key,options,free};g.nextStep=null;
  const b=rankEl('target-cancel');b.hidden=false;
  b.textContent=(key==='warp'?'Tap a violet tile to warp':'Tap a green crack to repair')+' · Cancel ×';
@@ -140,6 +141,6 @@ function selectLanding(g,{x,y}){
  if(key==='repair'){
    g.dungeon.visits[y*g.dungeon.width+x]=1;g.dungeon.landings++;
    g.spawnBurst(x,y,'#95ff8a',10);g.showToast('Tile mended · One safe return');
- }else moveTo(g,x,y);
- g.sound.play('warp');g.updateInventoryUI();g.updateHUD();checkpoint(g);
+ }else {startIslandTimer(g);moveTo(g,x,y)}
+ g.sound.play('warp');g.updateInventoryUI();g.updateHUD();checkpoint(g);if(g.practice)lessonDone(g,key);
 }

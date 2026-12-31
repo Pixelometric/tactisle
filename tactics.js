@@ -32,7 +32,7 @@ function landEnemy(g,e,x,y){
   else if(hotTile(g,indexOfTile(d,e)))hitGuardian(g,e,20,true);
 }
 function attackValue(g,e,dx,dy){
-  if(g.practice)return 20;
+  if(g.practice&&g.practice.section!==5)return 20;
   const rear=(e.x-e.fromX)*dx+(e.y-e.fromY)*dy>0;
   const high=g.dungeon.heights[g.playerY][g.playerX]>g.dungeon.heights[e.y][e.x]+.12;
   if(school(e)==='knight'&&!rear&&!g.brace)return 10;
@@ -111,7 +111,7 @@ function actGuardian(g,e){
     }else cells.push(i);
     if(cells.includes(i)){
       e.warning=cells;
-      g.sound.play('alert');g.showToast(e.data.name+' · '+styles[type]+' · Move off the red tiles!');
+      g.sound.play('alert');g.showToast(e.data.name+' · '+styles[type]+' · Move off the stripes!');
       return;
     }
   }
@@ -145,6 +145,8 @@ function actGuardian(g,e){
   if(dest)landEnemy(g,e,dest.x,dest.y);
 }
 function respond(g){
+  if(g.practice?.section===4)return;
+  if(!g.practice&&g.mode==='endless'&&g.level<=7&&(g.steps-g.floorStart)%(g.level===5?2:3)===1)return;
   if(g.freeStep){g.freeStep=false;return}
   const e=candidates(g)[0];
   if(!e)return;

@@ -11,6 +11,24 @@ const preferences={
  reduce:['Reduced motion',false],shake:['Impact flash',true],buzz:['Haptics',false],
  music:['Music',24],ambient:['Ambience',20],effects:['Effects',55]
 };
+const settingHelp={
+ quality:'Lower detail for smoother play, or let Auto choose.',
+ fps:'Cap frames per second to save battery. Higher limits look smoother.',
+ speed:'Change how quickly each step animates.',
+ sensitivity:'Adjust how quickly the camera turns.',
+ invert:'Reverse the direction of camera rotation.',
+ hand:'Place the movement pad on your preferred side.',
+ size:'Enlarge guide and HUD text.',
+ contrast:'Make tile edges and warnings easier to distinguish.',
+ markings:'Label important tiles on the board.',
+ hints:'Show or hide the folding Map Legends list.',
+ reduce:'Reduce pulsing and motion effects.',
+ shake:'Flash the screen when you take a hit.',
+ buzz:'Vibrate on supported devices.',
+ music:'Adjust the soundtrack volume.',
+ ambient:'Adjust background sounds such as wind.',
+ effects:'Adjust steps, pickups and combat sounds.'
+};
 const outfits=['Sunrise','Lagoon','Plum','Midnight'];
 function savePreferences(settings){
   try{localStorage.setItem('rg-settings-v2',JSON.stringify(settings))}catch{}
@@ -43,8 +61,17 @@ function setupPreferences(g){
       savePreferences(s);
       applyPreferences(g);mixAudio(g);
     };
-    row.appendChild(field);form.appendChild(row);
+    const help=document.createElement('small');help.textContent=settingHelp[key];
+    row.append(field,help);form.appendChild(row);
+    const describe=()=>by('setting-description').textContent=label+' · '+settingHelp[key];
+    field.onfocus=describe;
+    row.onpointerdown=describe;
   }
+  const description=document.createElement('div');
+  description.id='setting-description';
+  description.textContent='Select a setting to see what it does.';
+  form.after(description);
+  panel.addEventListener('close',()=>{if(g.practice)lessonDone(g,'settings')});
   const open=()=>panel.showModal();
   by('home-settings').onclick=by('game-settings').onclick=open;
   by('settings-close').onclick=()=>panel.close();
