@@ -1,21 +1,31 @@
-# Tactisle — Privacy Notice
-Last updated: 29 December 2026 · Pixelometric Games (pixelometric.design@gmail.com)
+# Tactisle privacy · Pixelometric Games
 
-## What we collect
-- **Leaderboard (only if you save a nickname):** the nickname you choose, score, islands reached, turns, run time, mode and date. Nickname + score are shown publicly on the global leaderboard. Use a game alias only — never your real name or personal details.
-- **Abuse prevention:** a hashed (scrambled) version of your IP address, stored with score submissions only to rate-limit spam/cheating. It is never shown publicly or used to identify you.
-- **On your device only:** game saves, settings, achievements and your nickname are kept in your browser's local storage. They never leave your device except the nickname/score above. We set no cookies and use no analytics, ads or tracking.
+## Privacy & your data
 
-## Why (lawful basis)
-Legitimate interests: running a fair public leaderboard you choose to join, and keeping it free of spam/cheating. You can play fully without a nickname; nothing is posted then.
+This device stores progress, preferences and local records. Play offline anytime without tracking. There are no cookies, analytics or ads.
 
-## Who processes it
-Cloudflare (leaderboard server/database hosting). itch.io, Game Jolt and GitHub host the game itself under their own privacy policies. We never sell data.
+You can skip claiming and leave sharing off. Online requests expose your connection address to the service. The server stores a rate-limit hash of the IP address.
 
-## How long
-Leaderboard entries stay until you ask us to remove them or we reset a board. Hashed IPs are kept only as long as needed for rate-limiting.
+## Public scores
 
-## Your rights
-Email pixelometric.design@gmail.com to see, correct or delete your leaderboard entries (tell us the nickname). You can also complain to the ICO (ico.org.uk). Children: use a nickname only, never personal details; a parent/guardian can request removal anytime.
+Sharing is optional. Endless runs and completed Sprints send your nickname, mode, Sprint biome, score, islands, time and turns. The public board shows the nickname, score, islands, time, mode, biome and UTC day.
 
-© 2026 Pixelometric Games. All rights reserved.
+Opening rankings looks up your nickname if sharing is enabled. Turn off sharing in Profile to stop future posts. Earlier scores remain until deleted.
+
+## Claim your name
+
+Claimed nicknames are unique regardless of letter case. Only your device key can post under your claimed name. No email or account needed.
+
+Save your recovery code. It restores your name on another device and replaces the old key and code. Your device stores both locally. The server stores only their hashes.
+
+## Renaming & deletion
+
+In Profile → Edit profile, rename anytime. The old name becomes free immediately. You can also delete your nickname and global scores there.
+
+Keep your device key and recovery code private. Never post them publicly. We will never ask for your password.
+
+## Lost your device and code?
+
+Contact Pixelometric at pixelometric.design@gmail.com or through Discord. Provide proof such as score history, screenshots or your claim date.
+
+We can verify your claim and restore access manually. Never send a device key or recovery code.

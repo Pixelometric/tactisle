@@ -1,14 +1,10 @@
-Tactisle — Copyright (c) 2026 Pixelometric Games. All rights reserved.
+Tactisle
+© 2026 Pixelometric Games. All rights reserved.
 
-This repository and the Tactisle game (code, art, audio, text and assets)
-are proprietary. No licence is granted to copy, modify, distribute,
-sublicense, sell, or create derivative works from this material, in whole
-or in part, without prior written permission from Pixelometric Games.
-Viewing the source for personal evaluation does not grant any rights.
-Playing the published game is permitted via its official pages only.
+Tactisle is proprietary software. No permission to copy, modify, redistribute or sell the game or its assets is granted without written permission from Pixelometric Games, except as permitted by applicable law.
 
---- Third-party software ---
-Three.js (three.min.js) is used under the MIT License:
+Third-party software · Three.js
+The following MIT license applies only to Three.js.
 
 The MIT License
 
