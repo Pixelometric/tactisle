@@ -4,7 +4,7 @@ const habitats={
  desert:['Storm Roc','wing','Gale Falcon','Wind ramp','Leap over a tile to a safe landing.','Dives along a marked flight path.','#ffc354'],
  cave:['Crystal Golem-beast','scale','Shard Newt','Twin gate','Jump to the matching violet gate if clear.','Raises a temporary crystal wall after charging.','#65efe8'],
  magma:['Moon Serpent','paw','Dusk Fox','Brittle bridge','One landing makes two cracks. Never return.','Calls foxes into the arena.','#cc97ff'],
- tundra:['Reef Crab','scale','Reef Viper','Ice slick','Slide one safe tile forward.','Sidesteps on a charge. Its shell resists knockback.','#ff7957']
+ tundra:['Reef Crab','scale','Reef Viper','Ice slick','Slide straight until blocked.','Sidesteps on a charge. Its shell resists knockback.','#ff7957']
 };
 function arenaPlan(b){
  const n=b.boardSize,m=n>>1,water=new Set(),gardens=new Map(),passage=new Set();
@@ -38,18 +38,20 @@ function place(e,x,y){
 }
 function prepareArena(g){
  const d=g.dungeon,m=d.width>>1,b=g.biome,[name,family,,,,move,color]=habitats[b.climate];
- const e=spawnGuardian(b,0,{x:m,y:m}),hp=g.mode==='sprint'?40:60;
+ const e=spawnGuardian(b,0,{x:m,y:m}),hp=g.mode==='sprint'?40:g.level===5?20:60;
  Object.assign(e,{bobOffset:0,boss:true,hp,maxHp:hp,data:{...e.data,family,color,name,damage:20,maxHp:hp,detectionRadius:50}});
  d.enemies=[e];d.items=[];d.traps=[];d.decorTiles=[];d.stamp={x:m-2,y:m-2};
  for(const [x,y] of [[m,m-1],[m+1,m],[m-2,m-1],[m+2,m+1]]){
    d.traps.push({x,y,type:'spike',data:TRAPS.spike,revealed:true,triggered:false});
  }
+ if(g.mode==='endless'&&g.level===5){d.traps=[];e.warning=[(m+1)*d.width+m,(m+2)*d.width+m,(m+3)*d.width+m]}
  d.field.edge=0;d.field.cover=[];d.field.weather=[];b.guardian=name;
  d.field.pillars=[(m+1)*d.width+m-2,(m-1)*d.width+m+2];
  // The two pillars leave clear approaches from the south and west.
  d.par+=12;g.par=d.par;
 
 }
+function portalLocked(d){return !!(d.waitingBoss||bossAlive(d))}
 function bossAlive(d){return d.enemies.find(e=>e.boss&&!e.dead)}
 function sealed(d,i){
  const f=d.field;
@@ -157,8 +159,6 @@ function habitatTiles(g){
    if(free.length<count)continue;
    const group=free.splice(0,count);
    for(const i of group)f.special.push({i,c,to:group.find(j=>j!==i)});
-   const [, , ,name,desc]=habitats[c];
-   introduce(g,'terrain-'+c,{name,desc});
  }
 }
 function terrainStep(g,i){

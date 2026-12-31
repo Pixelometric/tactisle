@@ -32,11 +32,11 @@ class Diorama extends RogueWorld3D {
       const ink=decal.getContext('2d');
       ink.scale(2,2);ink.translate(64,64);
       ink.lineJoin=ink.lineCap='round';
-      for(const [offset,color] of [[deep?4:2,'rgba(255,232,175,.58)'],[0,'rgba(42,25,31,.8)']]){
+      for(const [offset,color] of [[deep?4:2,deep?'#ffae482e':'rgba(255,232,175,.58)'],[0,deep?'#a7491233':'#b46a2522']]){
         (deep?deepCracks:trailCracks).forEach((branch,i)=>{
           ink.beginPath();
           for(const [x,z] of branch)ink.lineTo(x*128,z*128+offset);
-          ink.strokeStyle=color;ink.lineWidth=deep?(i<3?7:4):(i?2.5:4);ink.stroke();
+          ink.strokeStyle=color;ink.lineWidth=i?2.5:4;ink.stroke();
         });
       }
       const map=new T.CanvasTexture(decal);
@@ -612,6 +612,7 @@ class Diorama extends RogueWorld3D {
     const left=lobby?Math.max(0,(g.introUntil||0)-now):0;
     const fade=Math.min(1,left/1450),intro=fade*fade*(3-2*fade);
     if(lobby)cam.setViewOffset(w,h,stacked?0:-w*.195*(1-intro),h*((stacked?.167:0)*(1-intro)-(stacked?.042:.009)*intro),w,h);
+    else if(g.practice&&matchMedia('(max-height: 500px) and (orientation: landscape)').matches)cam.setViewOffset(w,h,w*.058,0,w,h);
     else if(cam.view?.enabled)cam.clearViewOffset();
     cam.updateProjectionMatrix();
     const pitch=lobby?.826-.19*intro:(g.pitch??.745);
@@ -678,6 +679,10 @@ class Diorama extends RogueWorld3D {
       const v=new THREE.Vector3(ft.x,1+ground(d,ft.x-.5,ft.y-.5),ft.y).project(cam);
       ctx.fillStyle=ft.color;ctx.globalAlpha=Math.max(0,ft.life/ft.maxLife);ctx.fillText(ft.text,(v.x+1)*w/2,(1-v.y)*h/2);
     }
+    if(g.blindTurns)curseShade(ctx,g,(x,z)=>{
+      const v=marker.set(x,ground(d,g.playerX,g.playerY)+.04,z).project(cam);
+      return [(v.x+1)*w/2,(1-v.y)*h/2];
+    });
     ctx.restore();
   }
 }
@@ -768,7 +773,7 @@ function laneLight(view,d){
           float distRed=abs(border-.042);
           float core=1.-smoothstep(.55,1.6,distRed/max(fwidth(border),.001));
           float bloom=exp(-distRed*18.);
-          gl_FragColor=vec4(1.,.025+.14*core,.048+.07*core,max(core,.76*bloom));
+          gl_FragColor=vec4(1.,.54,.09,max(.22*core,.12*bloom));
           return;
         }
         if(live< -1.5){
@@ -820,7 +825,7 @@ function laneLight(view,d){
       const [x,z,y]=cells[i],next=Math.abs(g.playerX-x)+Math.abs(g.playerY-z)===1;
       const active=danger.has(z*n+x);
       const teaching=target&&target[0]===x&&target[1]===z&&!g.turn;
-      const power=next&&breaksOnEntry(g,z*n+x)?-5:teaching?-4:active?(near?.x===x&&near.y===z?-3:-2):blocked.has(z*n+x)?-1:next?.9:.126;
+      const power=breaksOnEntry(g,z*n+x)?-5:teaching?-4:active?(near?.x===x&&near.y===z?-3:-2):blocked.has(z*n+x)?-1:next?.9:.126;
       const spent=d.traps.some(t=>t.triggered&&t.x===x&&t.y===z);
       for(let j=i*4;j<i*4+4;j++){
         mesh.attributes.position.setY(j,active?y+.129:y);

@@ -358,6 +358,7 @@ class RogueWorld3D {
       ctx.fillStyle=ft.color; ctx.shadowColor='#152020'; ctx.shadowBlur=4;
       ctx.fillText(ft.text,...p);
     }
+    if(game.blindTurns)curseShade(ctx,game,(x,z)=>this.project(x,0,z));
     ctx.restore();
   }
 }
@@ -392,7 +393,7 @@ function drawMarkers(ctx,g,project,inWorld=false){
     outline(t.x,t.y,.116,.428,active?'#fff18a':'#ff4525',active?3:1.6);
   }
   ctx.globalAlpha=1;
-  if(!inWorld&&g.practice?.tile&&!g.turn){
+  if(g.practice?.tile&&!g.turn){
     const [x,z]=g.practice.tile;
     outline(x,z,.05,.41,'#104151',5);
     outline(x,z,.06,.41,'#fff49a',3+wave);
@@ -407,12 +408,38 @@ function drawMarkers(ctx,g,project,inWorld=false){
     ctx.strokeStyle='#fff4ac';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([]);
   }
   for(const e of g.dungeon.enemies){
-    if(e.dead||!e.boss&&e.hp>=e.maxHp)continue;
+    if(e.dead||!e.boss&&distance(e,heroPoint(g))>1&&e.hp>=e.maxHp)continue;
     const [x,y]=project(e.renderX,e.boss?2.15:e.data.family==='giant'?1.57:e.data.family==='witch'?1.32:e.data.family==='dragon'?1.34:e.type==='slime'?.9:1.17,e.renderY),count=e.maxHp/20;
-    ctx.font='bold 13px Arial';ctx.fillStyle='#231c30dd';ctx.fillRect(x-count*6-2,y-8,count*12+4,16);
+    if(e.boss){
+      ctx.save();ctx.translate(x,y-21);
+      const open=e.swordMark;
+      ctx.shadowColor='#152737';ctx.shadowBlur=3;
+      ctx.fillStyle=open?'#ffbe47':'#a9edff';ctx.beginPath();
+      ctx.moveTo(-42,-7);ctx.lineTo(-28,-7);ctx.lineTo(-29,2);ctx.lineTo(-35,8);ctx.lineTo(-41,2);ctx.fill();
+      if(open){
+        ctx.beginPath();ctx.moveTo(-33,-8);ctx.lineTo(-37,0);ctx.lineTo(-33,0);ctx.lineTo(-36,8);
+        ctx.strokeStyle='#482523';ctx.lineWidth=2;ctx.stroke();
+      }
+      ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(open?'Vulnerable':'Armored',9,0);
+      ctx.restore();
+    }
+    ctx.font='bold 16px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#2a1324';ctx.shadowBlur=3;
     for(let i=0;i<count;i++){
-      ctx.fillStyle=i*20<e.hp?'#ff5365':'#797286';ctx.fillText('♥',x+(i-(count-1)/2)*12,y);
+      const px=x+(i-(count-1)/2)*15;
+      ctx.strokeStyle='#ffe8bb';ctx.lineWidth=2;ctx.strokeText('♥',px,y);
+      ctx.fillStyle=i*20<e.hp?'#f13550':'#797286';ctx.fillText('♥',px,y);
     }
   }
   ctx.restore();
+}
+
+// Cut a cross-shaped opening following the four legal directions in board space.
+function curseShade(ctx,g,project){
+ const x=g.renderPlayerX,z=g.renderPlayerY;
+ ctx.save();ctx.globalAlpha=1;ctx.shadowBlur=0;
+ ctx.beginPath();ctx.rect(-10000,-10000,20000,20000);
+ const corners=[[0,-1],[1,-1],[1,0],[2,0],[2,1],[1,1],[1,2],[0,2],[0,1],[-1,1],[-1,0],[0,0]];
+ corners.forEach(([a,b],j)=>{const p=project(x+a,z+b);if(j)ctx.lineTo(...p);else ctx.moveTo(...p)});
+ ctx.closePath();ctx.fillStyle='#09091afc';ctx.fill('evenodd');ctx.restore();
 }

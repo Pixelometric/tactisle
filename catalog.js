@@ -196,7 +196,7 @@ const ITEMS = {
     name: 'Purify Vial',
     color: '#10b981',
     shortEffect: 'Cure All +½ ♥',
-    desc: 'Neutralizes active poison, dispels shadow curse blindness, restores +½ ♥ and guards against curses and poison for three turns.',
+    desc: 'Stops burning and neutralizes active poison, dispels shadow curse blindness, restores +½ ♥ and guards against curses and poison for three turns.',
     key: '5'
   },
   warp: {
