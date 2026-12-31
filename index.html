@@ -1006,7 +1006,7 @@ function bootGameEngine() {
         if(track.getAttribute('aria-valuenow')!==percent)track.setAttribute('aria-valuenow',percent);
         if(progress<1)return requestAnimationFrame(advance);
         installPatch(window.gameEngine);welcome(window.gameEngine);
-        splash.classList.add('ready');
+        splash.classList.add('ready');document.getElementById('follow-pill')?.remove();
 
         setTimeout(()=>splash.remove(),700);
       }
@@ -1029,7 +1029,7 @@ if (document.readyState === 'loading') {
 <aside id="loot" hidden aria-live="polite"></aside><button id="target-cancel" hidden></button>
 <button id="notice" hidden aria-live="polite"></button>
 <dialog id="points"><h2>Island score</h2><section></section><button class="patch-btn" onclick="this.parentNode.close()">Back</button></dialog>
-<nav aria-label="Pixelometric Games links" style="position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:9999;display:flex;align-items:center;gap:16px;background:rgba(3,36,47,.88);padding:8px 18px;border-radius:999px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)">
+<nav id="follow-pill" aria-label="Pixelometric Games links" style="position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:9999;display:flex;align-items:center;gap:16px;background:rgba(3,36,47,.88);padding:8px 18px;border-radius:999px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)">
 <span style="color:#FFF4D0">Follow &amp; play free:</span>
 <a href="https://www.youtube.com/@PixelometricGames" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg width="26" height="26" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="4" fill="#FF0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg></a>
 <a href="https://pixelometric.itch.io/tactisle" target="_blank" rel="noopener" aria-label="itch.io" title="itch.io" style="color:#FA5C5C;font-weight:800;text-decoration:none;font-size:15px">itch.io</a>
