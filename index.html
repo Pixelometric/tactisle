@@ -718,7 +718,7 @@
       <div class="hud-health-row">
         <span class="hp-bar-text" id="hud-hp-text" role="img"></span><span id="effects"></span>
       </div>
-    <button id="island-hints" class="key-open" hidden aria-label="Map Legends"></button></header>
+    <button id="island-hints" aria-expanded="true" hidden aria-label="Map Legends"></button></header>
 <!-- Main Content Row -->
     <div id="main-content-layout">
       <!-- Main Game Canvas Frame -->
@@ -781,15 +781,15 @@
         <g fill="#ed9570"><ellipse cx="25" cy="52" rx="4" ry="2"/><ellipse cx="55" cy="52" rx="4" ry="2"/></g>
         <path d="M34 48L40 44L46 48L40 55Z" fill="#fc8b20"/><path d="M16 57Q40 70 64 57L60 67Q39 76 20 66Z" fill="#dc4f39"/>
       </svg>
-      <div class="lesson-actions"><button id="coach-exit">Exit</button><button class="key-open patch-btn" aria-label="Map Legends">Map Legends</button></div>
+      <div class="lesson-actions"><button id="coach-home">Home</button><button id="coach-exit">Exit</button><button class="key-open patch-btn" aria-label="Map Legends">Map Legends</button></div>
       <div aria-live="polite"><small id="coach-name"></small><strong id="coach-title"></strong>
-      <p id="coach-line"></p><b id="coach-task"></b></div>
+      <p id="coach-line"></p><span id="coach-art"></span><b id="coach-task"></b></div>
       <button id="coach-play" hidden>Start endless</button>
     </aside>
     <div id="hint" role="tooltip" hidden></div>
     <div id="overlay-title" class="overlay">
       <button id="home-settings" aria-label="Settings">⚙</button>
-      <div class="community"><button id="outfits"></button><a target="_blank" rel="noopener noreferrer" href="https://discord.gg/XQG5scc4TM">Join our Discord</a></div>
+
       <nav class="social" aria-label="Pixelometric Games">
       <a target="_blank" rel="noopener noreferrer" title="Discord" aria-label="Join our Discord" href="https://discord.gg/XQG5scc4TM"><svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5 5L9 4L10 6H14L15 4L19 5Q23 10 23 17L18 20L16 17Q12 19 8 17L6 20L1 17Q1 10 5 5M6 12a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0M14 12a2 2.4 0 1 0 4 0a2 2.4 0 1 0-4 0"/></svg></a>
       <a target="_blank" rel="noopener noreferrer" title="YouTube" aria-label="YouTube" href="https://www.youtube.com/@PixelometricGames"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2 6Q2 4 6 4H18Q22 4 22 8V16Q22 20 18 20H6Q2 20 2 16ZM10 8V16L17 12Z"/></svg></a>
@@ -805,15 +805,21 @@
           <button id="map-open"><span><b>Biome Sprint</b><small>Race through 10 islands</small></span></button>
         </div>
         <nav class="dock">
-          <button id="open-book">Achievements</button>
+          <button id="open-book">Profile</button>
           <button id="btn-leaderboard">Rankings</button>
           <button id="practice">Tutorial</button>
           <button id="btn-how-to-play">Guide</button>
         </nav>
+        <button class="rights" onclick="openCredits(0)" aria-label="Credits">© 2026 Pixelometric Games. All rights reserved.</button>
       </section>
     </div>
+    <dialog id="credits" aria-labelledby="studio-title">
+      <header><div><small>EVERY TILE REMEMBERS</small><h2 id="studio-title">Tact<span>isle</span></h2><small>TACTICAL ISLAND ADVENTURE</small></div></header>
+      <section aria-live="polite"></section><nav></nav>
+      <small class="rights">© 2026 Pixelometric Games. All rights reserved.</small>
+      <form method="dialog"><button class="patch-btn">Back</button></form></dialog>
     <dialog id="fieldbook"><h2>Map Legends</h2><section></section><button>Back</button></dialog>
-    <dialog id="chapters"><h2>Learn with PiP</h2><button data-chapter="0">Full tutorial</button><button class="film-open">▶ PiP’s minute</button><h3>Practise a skill</h3><button data-chapter="1">Cracks &amp; collapse</button><button data-chapter="6">Camera & movement</button><button data-chapter="8">Fighting the fox</button><button data-chapter="11">Healing & traps</button><button data-chapter="14">Jewel & portal</button><button id="chapters-close">Back</button></dialog>
+    <dialog id="chapters"><h2>Learn the Island</h2><p id="chapter-result" hidden></p><section id="chapter-list"></section><button id="chapter-start" hidden>Start Endless</button><button class="film-open">▶ PiP’s minute</button><button id="chapters-close">Back</button></dialog>
     <dialog id="wardrobe"><h2>Explorer’s outfit</h2><section></section><button id="wardrobe-close">Done</button></dialog>
     <dialog id="film"><video src="pip.mp4" preload="none" playsinline controls aria-label="PiP’s one-minute tutorial"></video><button id="film-close">Close</button><button hidden id="film-retry">Retry playback</button></dialog>
     <dialog id="discovery" aria-labelledby="discovery-title">
@@ -823,8 +829,8 @@
     <dialog id="route-map">
       <button id="map-close" aria-label="Close biome picker">×</button>
       <h2>Biome Sprint</h2>
-      <p>Choose your landscape. Clear ten islands on one life.<br>The clock runs even in menus.</p>
-      <label>Course <select id="race-mode"><option value="free">Random · personal best</option><option value="daily">Ranked · daily UTC</option></select></label><p id="course-details"></p>
+      <p>Clear ten islands in one life. Each island’s timer starts on your first step.<br>Opening a menu won’t pause the clock.</p>
+      <output id="course-details" aria-live="polite"></output>
       <div id="biomes"></div>
     </dialog>
     <dialog class="modal-card" id="settings"><h2>Settings</h2><section id="options"></section>
@@ -833,8 +839,8 @@
     <dialog id="reward" class="modal-card"><h2></h2><section></section></dialog>
     <dialog id="passport">
       <button id="close-book" aria-label="Close achievements">×</button>
-      <h2>Achievements</h2>
-      <p id="book-count"></p><details><summary>Sketches from lost chests</summary><div id="sketches"></div></details>
+      <nav id="passport-tabs"><button id="stats-tab">Profile</button><button id="seals-tab">Achievements</button></nav>
+      <dialog id="journal"><h2>Explorer sketches</h2><p>Find a Lost Sketchbook in a chest to unlock the next illustration. Collect all eight.</p><div id="sketches"></div><form method="dialog"><button class="patch-btn">Back</button></form></dialog>
       <div id="book-list"></div><footer id="binding"><button id="back-page" aria-label="Previous page">‹</button><b id="folio" aria-live="polite"></b><button id="forward-page" aria-label="Next page">›</button></footer>
     </dialog>
     <!-- HOW TO PLAY OVERLAY -->
@@ -843,7 +849,7 @@
         <h2 id="guide-heading">Field guide</h2><button id="guide-expand" class="patch-btn">Field guide</button>
         <div id="guide-top">
         <nav id="guide-tabs" aria-label="Guide topics"></nav>
-        <button id="menu-legends" class="patch-btn">Map Legends</button>
+        <button id="review-tips" class="patch-btn" hidden>PiP’s tips</button><button id="menu-legends" class="patch-btn">Map Legends</button>
         </div>
         <section id="guide-scenes" aria-live="polite"></section>
         <button id="game-settings" class="modal-btn modal-btn-secondary">Settings</button>
@@ -854,7 +860,7 @@
     </div>
 
     <dialog id="overlay-inventory" aria-labelledby="pack-title">
-      <header><div><h2 id="pack-title">Field pack</h2><span id="pack-count"></span></div>
+      <header><div><h2 id="pack-title">Field pack</h2><time id="pack-clock"></time> <span id="pack-count"></span></div>
       <button id="btn-close-inventory" aria-label="Close pack">×</button></header>
       <button id="offers" hidden></button><div id="modal-inventory-list"></div>
       <div id="pack-inspect" aria-live="polite"></div>
@@ -1023,6 +1029,13 @@ if (document.readyState === 'loading') {
 <aside id="loot" hidden aria-live="polite"></aside><button id="target-cancel" hidden></button>
 <button id="notice" hidden aria-live="polite"></button>
 <dialog id="points"><h2>Island score</h2><section></section><button class="patch-btn" onclick="this.parentNode.close()">Back</button></dialog>
+<nav aria-label="Pixelometric Games links" style="position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:9999;display:flex;align-items:center;gap:16px;background:rgba(3,36,47,.88);padding:8px 18px;border-radius:999px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)">
+<span style="color:#FFF4D0">Follow &amp; play free:</span>
+<a href="https://www.youtube.com/@PixelometricGames" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg width="26" height="26" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="4" fill="#FF0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg></a>
+<a href="https://pixelometric.itch.io/tactisle" target="_blank" rel="noopener" aria-label="itch.io" title="itch.io" style="color:#FA5C5C;font-weight:800;text-decoration:none;font-size:15px">itch.io</a>
+<a href="https://www.facebook.com/pixelometricgames" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1877F2"/><path d="M15.5 8.5H14a1.5 1.5 0 0 0-1.5 1.5v2h3l-.5 3h-2.5v7h-3v-7H7v-3h2.5V9.8C9.5 7.2 11 5.5 13.6 5.5h1.9z" fill="#fff"/></svg></a>
+<a href="https://forms.gle/iDtL5HmbKKwoDpGK6" target="_blank" rel="noopener" style="background:#FFBF38;color:#03242F;padding:6px 14px;border-radius:999px;text-decoration:none;font-weight:800">Feedback / Report a bug</a>
+<a href="https://vibecodinglist.com/projects/tactisle-1?utm_source=vcl_badge&utm_medium=builder_site&utm_campaign=listed_badge&utm_content=tactisle-1" target="_blank" rel="noopener"><img src="https://vibecodinglist.com/assets/embed-widget/featured-on-badge-dark.png" alt="Featured on VibeCodingList" width="200" height="51" style="display:block"/></a></nav>
 </body>
 </html>
 

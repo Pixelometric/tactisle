@@ -146,16 +146,18 @@ class RogueEngine {
     const find=id=>this.book.querySelector('#'+id);
     const list=achievementList(this);
     let page=0;
-    const perPage=10;
+    const perPage=Math.min(10,Math.max(1,Math.floor((innerHeight*.92-215)/117))*(innerWidth>=720?2:1));
     const last=Math.ceil(list.length/perPage);
     const flip=delta=>{
       page=Math.min(last,Math.max(0,page+delta));
       find('back-page').disabled=!page;
       find('forward-page').disabled=page===last;
-      find('folio').textContent='Passport · '+(page+1)+' / '+(last+1);
-      find('book-count').textContent=list.filter(a=>a.done).length+' / '+list.length+' unlocked';
+      find('binding').hidden=!page;
+      find('folio').textContent='Achievements · '+page+' / '+last;
       const offset=(page-1)*perPage;
       const sheet=find('book-list');
+      find('stats-tab').setAttribute('aria-pressed',String(!page));
+      find('seals-tab').setAttribute('aria-pressed',String(!!page));
       if(!page)showPlayerStats(this,sheet);
       else sheet.innerHTML=list.slice(offset,page*perPage).map((a,j)=>
         '<article style="--rot:'+((page*5+j*7)%13-6)+'deg;--ink:hsl('+((offset+j)*137%360)+' 61% 29%)" class="'+(a.done?'earned':'pending')+'"><i data-seal="ISLE · '+String(offset+j+1).padStart(2,'0')+'" aria-hidden="true">'+(gearArt[a.icon]?gearIcon(a.icon):glyphs[a.icon]?enamel(a.icon):a.icon)+'</i><strong>'+a.name+
@@ -166,9 +168,14 @@ class RogueEngine {
       if(delta&&!this.settings.reduce&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         sheet.animate?.([{opacity:.45,transform:'perspective(800px) translateX('+delta*10+'px) rotateY('+delta*6+'deg)'},{opacity:1,transform:'none'}],{duration:420,easing:'ease-out'});
     };
+    find('stats-tab').onclick=()=>flip(-page);
+    find('seals-tab').onclick=()=>flip(1-page);
     find('back-page').onclick=()=>flip(-1);
     find('forward-page').onclick=()=>flip(1);
-    this.book.onkeydown=e=>{if(e.target?.tagName==="INPUT")return;if(e.key==='ArrowLeft')flip(-1);if(e.key==='ArrowRight')flip(1)};
+    this.book.onkeydown=e=>{if(!page||e.defaultPrevented||find('journal').open||e.target?.tagName==="INPUT")return;if(e.key==='ArrowLeft')flip(-1);if(e.key==='ArrowRight')flip(1)};
+    let startX;
+    find('book-list').ontouchstart=e=>startX=e.touches[0].clientX;
+    find('book-list').ontouchend=e=>{const dx=startX-e.changedTouches[0].clientX;if(page&&Math.abs(dx)>50)flip(Math.sign(dx))};
     flip(0);
     audioCue(this,430);const plates=['forest','cave','desert','endless','magma','pip','cup','bag'];
     find('sketches').innerHTML=plates.map((k,i)=>i<(this.feats.sketches||0)?enamel(k):'<span>◇</span>').join('');
@@ -176,7 +183,12 @@ class RogueEngine {
   }
 
   showToast(message, color = '#38bdf8') {
-    if(this.practice)return;
+    if(this.practice){
+      if(roaming(this)&&!this.turn&&/choose|clear landing|deep crack first|no nearby|full|no ailment|defeat the guardian|blocked/i.test(message)){
+        trialNote('PiP’s tip',message,'inventory-quickbar');
+      }
+      return;
+    }
     if(this.liveUI&&this.state==='IN_GAME'){
       audioCue(this, /heart|crack|poison|curse|rim|break/i.test(message)?205:580,.13);
       this.warningMotion?.cancel();
@@ -200,6 +212,7 @@ class RogueEngine {
   }
 
   chooseMode(mode,climate=null,ranked=false){
+    if(needsPassport())return askNickname(this,true,()=>this.chooseMode(mode,climate,ranked));
     transition(this,'Preparing your island',()=>this.launch(mode,climate,ranked));
   }
   launch(mode,climate=null,ranked=false){
@@ -212,10 +225,11 @@ class RogueEngine {
     this.mode=mode;
     this.climate=climate;
     this.startNewGame(1);
-    if(globalThis.location)notice(this,mode==='sprint'?'Biome Sprint':'Endless',mode==='sprint'?'Ten islands. The clock keeps running.':'Reach the turquoise portal. Three visits break a tile.',enamel('compass'),'map');
+    if(globalThis.location)notice(this,mode==='sprint'?'Biome Sprint':'Endless',mode==='sprint'?'Timer starts on your first step each island.':'Reach the turquoise portal. Three visits break a tile.',enamel('compass'),'map');
   }
 
   startNewGame(stage) {
+    if(this.pausedRun&&!stage&&needsPassport())return askNickname(this,true,()=>this.startNewGame(stage));
     clearNotes(this);if(stage&&!this.practice)this.recent=[];
     if(this.pausedRun){
       if(stage)return confirmRun(this,'Start a new run?',()=>{this.pausedRun=false;this.startNewGame(stage)});
@@ -229,7 +243,7 @@ class RogueEngine {
     }
     if(this.state==='TITLE_SCREEN'&&!stage){this.mode='endless';this.ranked=false}
     document.getElementById('crossing').classList.remove('arrive');
-    this.result=null;this.collapse=null;this.finds=null;
+    this.result=null;this.collapse=null;
     this.pool=[];
     resetVoyage(this);
     if(!this.practice&&this.mode!=='endless')try{localStorage.removeItem(saveKey)}catch{}
@@ -337,7 +351,7 @@ class RogueEngine {
         break;
       }
       case 'antidote': {
-        this.immune=3;
+        this.dungeon.field.burn=0;this.immune=3;
         this.poisonTurns = 0;
         this.blindTurns = 0;
         const healed = Math.min(10, this.maxHp - this.hp);
@@ -388,6 +402,8 @@ class RogueEngine {
     this.updateInventoryUI();
     checkpoint(this);rewards(this);
     if(itemId==='health')lessonDone(this,'heal');
+    if(itemId==='bomb')lessonDone(this,'bomb');
+    if(itemId==='antidote')lessonDone(this,'antidote');
   }
 
   loadFloor(level) {
@@ -423,11 +439,11 @@ class RogueEngine {
     if(!this.practice&&this.state!=='TITLE_SCREEN'){
       this.biome.native=true;
       this.biome.guardian=habitats[this.biome.climate][2];
-      this.biome.arena=level%10===0&&!this.legacyFloor;
+      this.biome.arena=level%(timed?10:5)===0&&!this.legacyFloor;
     }
     if(this.practice){
-      Object.assign(this.biome,{name:'PiP’s Landing',place:'Practice garden',guest:REGIONS[3],wind:.45});
-      this.dungeon=practiceBoard(this.biome);
+      Object.assign(this.biome,{name:chapters[this.practice.section],place:'Practice garden',guest:REGIONS[3],wind:.45});
+      this.dungeon=practiceBoard(this.biome,this.practice.section);
     }else this.dungeon = DungeonGenerator.generate(challenge, this.biome);
 
     this.biome.rosterStart??=Math.floor(roll('roster')*bestiary.length);
@@ -450,8 +466,12 @@ class RogueEngine {
     this.visitedTiles = new Set();
     this.recordLanding();
     makeField(this);
+    if(this.practice)setupLesson(this,this.practice.section);
     if(this.biome.arena)prepareArena(this);
-    else if(this.biome.native&&!this.legacyFloor)habitatTiles(this);
+    else if(this.biome.native&&!this.legacyFloor){
+      if(!timed&&level<8)learningFloor(this);else habitatTiles(this);
+    }
+    this.dungeon.timing=false;this.dungeon.arrivedAt=this.elapsedTime;
     mixAudio(this);
     this.updateHUD();
 
@@ -480,7 +500,7 @@ class RogueEngine {
       
     }
     if(this.state!=='IN_GAME'||this.openPackOnRest||this.book.open||this.overlayInventory.open||!this.overlayGuide.classList.contains('hidden'))return;
-    if(this.collapse||document.getElementById('discovery').open||document.getElementById('fieldbook').open)return;
+    if(this.collapse||document.getElementById('discovery').open)return;
     if(this.turn){
       if(this.practice)return;
       if(dx||dy)this.nextStep={dx,dy,at:performance.now()};
@@ -488,6 +508,7 @@ class RogueEngine {
     }
 
     closeStory(this);
+    for(const id of ['fieldbook','points'])if(rankEl(id).open)rankEl(id).close();
     const nx = this.playerX + dx;
     const ny = this.playerY + dy;
     if(this.practice){
@@ -496,7 +517,7 @@ class RogueEngine {
     }
     const board=this.dungeon;
     if(sealed(board,ny*board.width+nx))return this.showToast('Blocked · Go around the pillar');
-    if(bossAlive(board)&&nx===board.portalPos.x&&ny===board.portalPos.y)return this.showToast('Defeat the guardian to open the portal.');
+    if(portalLocked(board)&&nx===board.portalPos.x&&ny===board.portalPos.y)return this.showToast('Defeat the guardian to open the portal.');
     // Check if bumping into an enemy to attack
     if (dx !== 0 || dy !== 0) {
       const targetEnemy = this.dungeon.enemies ? this.dungeon.enemies.find(e => !e.dead && e.x === nx && e.y === ny) : null;
@@ -537,7 +558,7 @@ class RogueEngine {
           this.showToast(`Defeated ${targetEnemy.data.name}! +${killScore} PTS`, '#10b981');
 
           // Item drop chance upon defeat
-          if (!this.practice && draw(this.rng,'drops') < 0.28 && !this.dungeon.items.some(it => it.x === targetEnemy.x && it.y === targetEnemy.y)) {
+          if (!this.practice && (this.mode==='sprint'||this.level>=8) && draw(this.rng,'drops') < 0.28 && !this.dungeon.items.some(it => it.x === targetEnemy.x && it.y === targetEnemy.y)) {
             const dropKeys = ['health', 'shield', 'multiplier', 'antidote', 'bomb'];
             // One draw as before. Split the remaining 76% equally.
             const pick=draw(this.rng,'events');
@@ -558,7 +579,7 @@ class RogueEngine {
 
     if (dx === 0 && dy === 0) {
       // Resting/waiting turn
-      this.bracedAt=this.steps+1;this.brace=!this.practice;
+      this.bracedAt=this.steps+1;this.brace=true;
       this.addFloatingText(this.playerX, this.playerY, this.practice?'Wait...':'Brace −½ ♥', '#94a3b8');
     } else if (nx >= 0 && ny >= 0 && nx < this.dungeon.width && ny < this.dungeon.height) {
       if (this.dungeon.map[ny][nx] === 1) {
@@ -573,7 +594,9 @@ class RogueEngine {
       } else {
         this.visitedTiles.add(tileKey);
       }
+      this.dungeon.field.burn=0;
       isActualMove = true;
+      startIslandTimer(this);
 
       // Initialize smooth slide trajectory
       this.fromPlayerX = this.renderPlayerX;
@@ -602,6 +625,7 @@ class RogueEngine {
     }
 
     this.steps++;
+    if(isActualMove&&!this.practice)try{localStorage.setItem('ti.walked',String((Number(localStorage.getItem('ti.walked'))||0)+1))}catch{}
     const stepSound = (this.biome && this.biome.ambientSound) ? `step_${this.biome.ambientSound}` : 'step';
     if(this.dungeon.bridges.has(this.playerY*this.dungeon.width+this.playerX))audioCue(this,135,.055);
     else this.sound.play(stepSound);
@@ -628,6 +652,7 @@ class RogueEngine {
   beginResponse(delay) {
     if(this.brace&&this.bracedAt!==this.steps)this.brace=false;
     this.updateHUD();
+    if(this.hp<=0&&inTrial(this))return trialFailure(this,false);
     if (this.hp <= 0) return this.triggerGameOver('Fell in ' + this.biome.name);
     this.hudScore.innerText=this.score.toLocaleString();
     if(this.practice)this.practice.pending=lessons[this.practice.index][0];
@@ -646,23 +671,31 @@ class RogueEngine {
           this.collapse={at:performance.now(),x:this.playerX,y:this.playerY};
           this.spawnBurst(this.playerX,this.playerY,'#ff845e',22);
           soundLayer(this,'collapse');
+          if(inTrial(this))return trialFailure(this,true);
           if(this.practice)return lessonDone(this,'step');
           this.hp=0;this.updateHUD();
           return this.triggerGameOver('The ground collapsed on your third visit');
         }
-        if(this.practice&&this.practice.index<5){
+        if(this.practice&&this.practice.section===0&&this.practice.index<5){
           this.turn=null;this.nextStep=null;this.updateHUD();lessonDone(this,'step');return;
         }
-        if(!this.practice&&!this.dungeon.leftStart){
-          this.dungeon.leftStart=true;
-          if(!seen('startHint'))this.dungeon.startHint=true;
-        }
+        if(!this.practice)this.dungeon.leftStart=true;
         this.resolveTileEvents(this.playerX,this.playerY);
-        fieldStep(this);
+        const d=this.dungeon,i=indexOfTile(d,heroPoint(this));
+        const sliding=this.turn.gliding;
+        if(sliding&&!hotTile(this,i,this.steps-1)&&!d.field.special?.some(t=>t.i===i)&&!d.field.pads.includes(i)&&!d.field.weather.includes(i)&&
+           ![d.portalPos,d.stamp,...d.traps,...d.items].some(t=>t&&indexOfTile(d,t)===i)&&this.hp>0){
+          if(glide(this))return;
+        }else if(fieldStep(this)===true)return;
       }
       const actor = this.hp>0?this.processEnemyTurns():null;
       if(outer(this.dungeon,indexOfTile(this.dungeon,heroPoint(this)))){this.hp-=this.absorb(10);this.showToast('Shrinking rim · Move inward');}
       this.resolveTurnEffects();
+      if(roaming(this)&&this.turn.arrival){
+        const step=++this.practice.walked;
+        if(step===1){this.scoreMultiplier=2;this.multiplierTurns=15}
+        if(step===2&&!this.immune)this.poisonTurns=4;
+      }
       if(!this.practice&&this.hp<=0&&this.perks.includes('Second chance')){
         this.revived=true;this.perks.splice(this.perks.indexOf('Second chance'),1);this.hp=20;this.showToast('Second chance · One heart');
       }
@@ -673,14 +706,17 @@ class RogueEngine {
     if (this.turn.actor?.moveProgress < 1) return;
     this.turn = null;
     if(this.daily&&!this.practice)this.ghost.push([this.level,this.steps-this.floorStart,this.playerX,this.playerY]);
+    if(this.hp<=0&&inTrial(this))return trialFailure(this,false);
     if (this.hp <= 0) return this.triggerGameOver('Fell in ' + this.biome.name);
-    if(this.practice)lessonDone(this,this.practice.pending);
+    if(this.practice){
+      lessonDone(this,this.practice.pending);
+      if(!roaming(this))return;
+    }
     const portal = this.dungeon.portalPos;
     if (!this.practice && this.playerX === portal.x && this.playerY === portal.y&&!bossAlive(this.dungeon))return this.advanceLevel();
-    if(!this.practice&&(this.steps-this.floorStart)%Math.max(7,12-Math.floor(this.level/20))===0)this.reinforce();
+    if(!this.practice&&(this.mode==='sprint'||this.level>=8)&&(this.steps-this.floorStart)%Math.max(7,12-Math.floor(this.level/20))===0)this.reinforce();
     checkpoint(this);
-    if(this.dungeon.startHint&&!this.finds?.size)startHint(this);
-    showFinds(this);
+    
     if(this.pending.length)rewards(this);
     if(this.openPackOnRest){
       this.openPackOnRest=false;
@@ -739,11 +775,10 @@ class RogueEngine {
     const stamp=this.dungeon.stamp;
     if(stamp&&!stamp.taken&&stamp.x===px&&stamp.y===py){
       stamp.taken=true;
-      introduce(this,'jewel',{name:'Island jewel',desc:'Earn 200 points and a Trail Compass. Reach the portal on time for a shield.'});
       offerSupply(this,'scanner');
       this.updateInventoryUI();
       if(!this.practice){this.stamps.add(this.biome.num);this.progress()}
-      if(!this.practice)this.runStamps++;
+      if(!this.practice||inTrial(this))this.runStamps++;
       if(!this.practice)try {localStorage.setItem('rg-passport-v1',JSON.stringify([...this.stamps]))} catch {}
       this.score+=200;this.addFloatingText(px,py,'+200','#ffd35a');this.celebrateUntil=performance.now()+540;
       this.spawnBurst(px,py,'#ffe572',22);
@@ -753,7 +788,6 @@ class RogueEngine {
     if (item) {
       item.collected = true;
       this.itemsCollected++;
-      if(item.data.isInstant)introduce(this,item.type,item.data);
 
       if (item.data.isInstant) {
         this.progress('chests');
@@ -920,7 +954,6 @@ class RogueEngine {
   resolveTurnEffects() {
     if(this.immune>0)this.immune--;
     if(this.hp>0&&this.hp<=40&&this.perks.includes('Alchemist')&&this.inventory.antidote&&this.inventory.health<3){
-      this.inventory.antidote--;this.inventory.health++;introduce(this,'health');this.updateInventoryUI()
     }
     if(this.dungeon.field?.kind===10&&this.steps%2&&!this.immune)this.blindTurns=2;
     if (this.poisonTurns > 0 && --this.poisonTurns===0) {
@@ -944,7 +977,7 @@ class RogueEngine {
     const rating=explorerRating(this.steps-this.floorStart,this.par,this.level);
     const quick=rating.stars===3;
     const combo=quick&&this.dungeon.stamp?.taken;
-    if(this.mode==='sprint')this.splits.push(Math.round(performance.now()-this.startClock));
+    if(this.mode==='sprint'){this.elapsedTime=islandSeconds(this);this.splits.push(Math.round(this.elapsedTime*1000))}
     this.perfect=this.harmed?0:this.perfect+1;
     this.progress(this.perfect>=5&&'untouched',this.mode==='sprint'&&this.level===10&&!this.kills&&'peace',
       this.hp===10&&'close',!this.retraced&&'straight',!this.usedSupply&&'frugal','crossings',this.mode==='endless'&&this.level===20&&'deep',quick&&'fast',combo&&'combo',this.hp===this.maxHp&&'full',this.mode==='sprint'&&this.level===10&&'finish');
@@ -952,7 +985,7 @@ class RogueEngine {
     this.hp+=restored;
     const gained=combo?Math.min(1,2-this.shieldHits):0;
     this.shieldHits+=gained;
-    clearNotes(this);this.pending=[];this.recent=[];this.finds=null;
+    clearNotes(this);this.pending=[];this.recent=[];
     milestone(this);
     const bonus = Math.round((300 + this.level * 150) * this.scoreMultiplier)+rating.points;
     this.score += bonus;
@@ -989,7 +1022,7 @@ class RogueEngine {
     if(this.liveUI)showAward('final-award',rating);
     if(this.state==='GAME_OVER')return;
     finishVoyage(this);
-    if(this.mode==='sprint')this.elapsedTime=(performance.now()-this.startClock)/1000;
+    if(this.mode==='sprint')this.elapsedTime=islandSeconds(this);
     this.overlayGameOver.querySelector('.game-over-header').textContent=won?'Sprint complete':'Run ended';
     this.overlayGameOver.querySelector('.game-over-skull').textContent=won?'✦':'◇';
     this.defeatAt=null;
@@ -1015,6 +1048,7 @@ class RogueEngine {
 
     const runs=this.leaderboard.filter(r=>r.biome===this.climate&&(r.day||'')===this.daily);
     const ms=Math.round(this.elapsedTime*1000);
+    if(won&&this.mode==='sprint'&&!this.practice)sprintPoints(this,true);
     const isHigh=won&&this.mode==='sprint'&&(runs.length<20||ms<runs.at(-1).ms||ms===runs.at(-1).ms&&this.steps<runs.at(-1).turns);
     document.getElementById('split-report').textContent=won?
       (runs.length&&ms>=runs[0].ms?'Best '+raceTime(runs[0].ms)+' · +'+raceTime(ms-runs[0].ms):'Personal best · '+raceTime(ms))+
@@ -1026,7 +1060,7 @@ class RogueEngine {
       this.leaderboard.push(this.result);
       this.recordScore('');
       const rank=this.leaderboard.filter(r=>r.biome===this.climate&&(r.day||'')===this.daily).indexOf(this.result)+1;
-      document.getElementById('split-report').textContent='Rank '+rank+' · '+document.getElementById('split-report').textContent;
+      document.getElementById('split-report').textContent='Device rank '+rank+' · '+document.getElementById('split-report').textContent;
     }
     const highContainer = document.getElementById('highscore-input-container');
     if(highContainer)highContainer.style.display=won||this.mode==='endless'?'block':'none';
@@ -1038,6 +1072,7 @@ class RogueEngine {
   }
 
   updateHUD() {
+    if(inTrial(this))spawnTrialBoss(this);
     if(this.liveUI)updatePlayerCard(this);
     updateHints(this);recordEnemies(this);
     this.refreshRoute();
@@ -1048,7 +1083,7 @@ class RogueEngine {
       this.hudHpText._health=healthKey;
       this.hudHpText.innerHTML=hearts(this.hp/20)+(this.shieldHits?'<span class="armor-row" data-count="'+this.shieldHits+'">'+hearts(this.shieldHits,true)+(this.shieldHits>5?'<b class="extra">+'+(this.shieldHits-5)+'</b>':'')+'</span>':'');
     }
-    if(this.liveUI)renderConditions(this);
+    if(this.liveUI){renderConditions(this);if(inTrial(this))trialEffects(this)}
     this.hudHpText.setAttribute('aria-label',Math.max(0,this.hp)/20+' of 5 hearts, '+this.shieldHits+' armor hearts');
     if(this.liveUI)kitControls(this);
     document.getElementById('hud').dataset.mode=this.mode;
@@ -1062,7 +1097,8 @@ class RogueEngine {
     journey.dataset.hint='★★★  +150 pts\n★★☆  +100 pts\n★☆☆  +50 pts\n☆☆☆  0 pts';
     journey.setAttribute('aria-label',used+' of '+this.par+' turns. '+journey.dataset.hint);
     this.hudBiomeName.innerText = `${this.mode==="sprint"?lands[this.climate]+" sprint":"Island"} · ${this.level}${this.mode==="sprint"?"/10":""}`;
-    if(this.practice)this.hudBiomeName.innerText='Tutorial';
+    if(this.practice)this.hudBiomeName.innerText='Tutorial · '+(this.practice.section+1);
+    if(this.liveUI){updateLearning(this);updatePace(this)}
     this.hudBiomeName.style.color = this.biome.portalColor;
     this.hudScore.innerText = this.score.toLocaleString();
 
@@ -1138,7 +1174,7 @@ class RogueEngine {
       this.btnInventoryHeader.addEventListener('click', toggleBag);
     }
     const focus=()=>{
-      if(this.practice&&this.practice.index<6)return;
+      if(this.practice&&this.practice.section===0)return;
       if(this.practice&&lessons[this.practice.index][0]==='focus')this.focusHero=false;
       if(!this.focusHero && (this.pitch??.745)<1.08)tilt(1.08);
       setZoom(this.focusHero?0:1);
@@ -1189,7 +1225,7 @@ class RogueEngine {
     bindBtn('restart-run',()=>{
       if(this.practice)return leavePractice(this);
       confirmRun(this,'End this run?',()=>{
-        clearNotes(this);closeStory(this);this.pausedRun=false;this.turn=null;this.finds=null;this.newFoes=null;
+        clearNotes(this);closeStory(this);this.pausedRun=false;this.turn=null;
         if(this.mode==='endless')try{localStorage.removeItem(saveKey)}catch{}
         this.overlayGuide.classList.add('hidden');this.state='TITLE_SCREEN';
         this.overlayTitle.classList.remove('hidden');this.homeStats();
@@ -1282,7 +1318,7 @@ class RogueEngine {
         if(['i','b'].includes(e.key.toLowerCase()))this.overlayInventory.close();
         return;
       }
-      if(document.querySelector('dialog[open]')||this.loading||e.target.tagName==='INPUT')return;
+      if(document.querySelector('dialog[open]:not(#fieldbook):not(#points)')||this.loading||e.target.tagName==='INPUT')return;
       if(!this.overlayLeaderboard.classList.contains('hidden')){
         if(e.key==='Escape')this.overlayLeaderboard.classList.add('hidden');
         return;
@@ -1458,8 +1494,7 @@ class RogueEngine {
       this.update(dt);
       this.updateTurn(dt);
       if(this.loading){requestAnimationFrame(t=>this.loop(t));return}
-      if(this.finds?.size)showFinds(this);
-      else if(this.newFoes?.size)meetEnemy(this);
+      if(this.liveUI)showLearning(this);
       this.render();
     }
 
@@ -1468,17 +1503,21 @@ class RogueEngine {
 
   update(dt) {
     if (this.state === 'IN_GAME') {
+      if(this.dungeon.field.burn)tickBurn(this,dt);
       const previous = Math.floor(this.elapsedTime);
-      this.elapsedTime=this.mode==='sprint'?(performance.now()-this.startClock)/1000:this.elapsedTime+dt;
+      if(this.dungeon.timing&&!this.practice)this.elapsedTime=this.mode==='sprint'?islandSeconds(this):this.elapsedTime+dt;
+      if(this.liveUI&&previous!==Math.floor(this.elapsedTime))updatePace(this);
       if (this.mode==="sprint"||previous !== Math.floor(this.elapsedTime)) {
       const timeFormatted = this.formatTime(this.elapsedTime);
       if(this.hudTimer&&this.hudTimer.textContent!==timeFormatted)this.hudTimer.textContent=timeFormatted;
+      const packClock=document.getElementById('pack-clock');if(packClock&&packClock.textContent!==timeFormatted)packClock.textContent=timeFormatted;
+      const menuTime=document.getElementById('menu-clock');if(menuTime&&!this.practice&&menuTime.textContent!==timeFormatted)menuTime.textContent=timeFormatted;
 
       }
     }
 
     if (this.moveProgress < 1.0) {
-      this.moveProgress += dt / this.moveDuration;
+      this.moveProgress += dt / (this.turn?.gliding?.085:this.moveDuration);
       if (this.moveProgress >= 1.0) {
         this.moveProgress = 1.0;
         this.renderPlayerX = this.targetPlayerX;
