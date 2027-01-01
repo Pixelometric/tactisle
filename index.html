@@ -1006,7 +1006,7 @@ function bootGameEngine() {
         if(track.getAttribute('aria-valuenow')!==percent)track.setAttribute('aria-valuenow',percent);
         if(progress<1)return requestAnimationFrame(advance);
         installPatch(window.gameEngine);welcome(window.gameEngine);
-        splash.classList.add('ready');document.getElementById('follow-pill')?.remove();
+        splash.classList.add('ready');
 
         setTimeout(()=>splash.remove(),700);
       }
@@ -1029,13 +1029,6 @@ if (document.readyState === 'loading') {
 <aside id="loot" hidden aria-live="polite"></aside><button id="target-cancel" hidden></button>
 <button id="notice" hidden aria-live="polite"></button>
 <dialog id="points"><h2>Island score</h2><section></section><button class="patch-btn" onclick="this.parentNode.close()">Back</button></dialog>
-<nav id="follow-pill" aria-label="Pixelometric Games links" style="position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:9999;display:flex;align-items:center;gap:16px;background:rgba(3,36,47,.88);padding:8px 18px;border-radius:999px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.35)">
-<span style="color:#FFF4D0">Follow &amp; play free:</span>
-<a href="https://www.youtube.com/@PixelometricGames" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube"><svg width="26" height="26" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="4" fill="#FF0000"/><path d="M10 9l5 3-5 3z" fill="#fff"/></svg></a>
-<a href="https://pixelometric.itch.io/tactisle" target="_blank" rel="noopener" aria-label="itch.io" title="itch.io" style="color:#FA5C5C;font-weight:800;text-decoration:none;font-size:15px">itch.io</a>
-<a href="https://www.facebook.com/pixelometricgames" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1877F2"/><path d="M15.5 8.5H14a1.5 1.5 0 0 0-1.5 1.5v2h3l-.5 3h-2.5v7h-3v-7H7v-3h2.5V9.8C9.5 7.2 11 5.5 13.6 5.5h1.9z" fill="#fff"/></svg></a>
-<a href="https://forms.gle/iDtL5HmbKKwoDpGK6" target="_blank" rel="noopener" style="background:#FFBF38;color:#03242F;padding:6px 14px;border-radius:999px;text-decoration:none;font-weight:800">Feedback / Report a bug</a>
-<a href="https://vibecodinglist.com/projects/tactisle-1?utm_source=vcl_badge&utm_medium=builder_site&utm_campaign=listed_badge&utm_content=tactisle-1" target="_blank" rel="noopener"><img src="https://vibecodinglist.com/assets/embed-widget/featured-on-badge-dark.png" alt="Featured on VibeCodingList" width="200" height="51" style="display:block"/></a></nav>
 </body>
 </html>
 

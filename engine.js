@@ -74,6 +74,13 @@ class RogueEngine {
     for(const id of ['open-book','travel'])document.getElementById(id).onclick=()=>this.openBook();
     expeditionUI(this);
     setupPreferences(this);
+    if(this.feats.sketches>=8&&!this.feats.alpineWelcomed){
+      const greet=()=>{
+        if(document.getElementById('dawn'))return requestAnimationFrame(greet);
+        this.welcomeExplorer();
+      };
+      requestAnimationFrame(greet);
+    }
     installGuide(this);
     this.setupListeners();
     resetVoyage(this);
@@ -131,10 +138,26 @@ class RogueEngine {
     return `${mm}:${ss}`+(this.mode==='sprint'?'.'+String(Math.floor(sec*100)%100).padStart(2,'0'):'');
   }
 
+  welcomeExplorer(){
+    if(this.feats.alpineWelcomed||!(this.feats.sketches>=8))return;
+    this.feats.alpineWelcomed=true;
+    try{localStorage.setItem('rg-feats',JSON.stringify(this.feats))}catch{}
+    const banner=document.createElement('div');
+    banner.setAttribute('role','status');
+    banner.style.cssText='position:fixed;z-index:99999;left:50%;top:24%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:12px 18px;background:#073e48;color:#ffdc84;border:2px solid #ffc451;border-radius:22px;box-shadow:0 0 24px #ffc45199;font-weight:bold;width:max-content;max-width:90vw;pointer-events:none';
+    banner.innerHTML=portrait('Alpine')+'A hidden explorer joins you!';
+    banner.firstChild.style.cssText='width:48px;height:48px';
+    (document.querySelector('dialog[open]')||document.body).append(banner);
+    popIn(this,banner);
+    audioCue(this,990,.34);
+    setTimeout(()=>banner.remove(),4200);
+  }
+
   progress(...keys){
     if(this.practice)return;
     const old=this.earnedCount??0;
     for(const key of keys)if(key)this.feats[key]=(this.feats[key]||0)+1;
+    if(keys.includes('sketches'))this.welcomeExplorer();
     const earned=achievementList(this).filter(a=>a.done).length;
     if(earned>old)audioCue(this,990,.34);
     if(earned>old)this.addFloatingText(this.playerX,this.playerY,'★ Achievement unlocked','#ffd277');

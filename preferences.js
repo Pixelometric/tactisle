@@ -30,6 +30,9 @@ const settingHelp={
  effects:'Adjust steps, pickups and combat sounds.'
 };
 const outfits=['Sunrise','Lagoon','Plum','Midnight'];
+function availableOutfits(g){
+  return g.feats.sketches>=8 ? [...outfits,'Alpine'] : outfits;
+}
 function savePreferences(settings){
   try{localStorage.setItem('rg-settings-v2',JSON.stringify(settings))}catch{}
 }
@@ -37,7 +40,7 @@ function setupPreferences(g){
   let stored={};
   try{stored=JSON.parse(localStorage.getItem('rg-settings-v2')||'{}')}catch{}
   const by=id=>document.getElementById(id),panel=by('settings'),form=by('options');
-  const s=g.settings={outfit:outfits.includes(stored?.outfit)?stored.outfit:outfits[0]};
+  const s=g.settings={outfit:availableOutfits(g).includes(stored?.outfit)?stored.outfit:outfits[0]};
   for(const [key,[label,initial,...values]] of Object.entries(preferences)){
     const row=document.createElement('label'),field=document.createElement(values.length?'select':'input');
     row.textContent=label;
